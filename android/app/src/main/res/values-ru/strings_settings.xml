@@ -212,13 +212,13 @@
     <string name="settings_zones_footer">Ничего не выбрано: любое место на изображении.</string>
     <string name="settings_zones_masks">Зоны и маски</string>
     <plurals name="settings_n_changes">
-        <item quantity="one">1 изменение</item>
+        <item quantity="one">%1$d изменение</item>
         <item quantity="few">%1$d изменения</item>
         <item quantity="many">%1$d изменений</item>
         <item quantity="other">%1$d изменения</item>
     </plurals>
     <plurals name="settings_n_days">
-        <item quantity="one">1 день</item>
+        <item quantity="one">%1$d день</item>
         <item quantity="few">%1$d дня</item>
         <item quantity="many">%1$d дней</item>
         <item quantity="other">%1$d дня</item>

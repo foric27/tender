@@ -5,7 +5,7 @@
     <string name="faces_select">Выбрать</string>
     <string name="faces_add_face">Добавить лицо</string>
     <plurals name="faces_n_faces">
-        <item quantity="one">1 лицо</item>
+        <item quantity="one">%1$d лицо</item>
         <item quantity="few">%1$d лица</item>
         <item quantity="many">%1$d лиц</item>
         <item quantity="other">%1$d лица</item>
@@ -26,7 +26,7 @@
     <string name="faces_delete_name">Удалить %1$s?</string>
     <string name="faces_delete_name_message">Все связанные лица будут удалены безвозвратно.</string>
     <plurals name="faces_delete_n_faces_q">
-        <item quantity="one">Удалить 1 лицо?</item>
+        <item quantity="one">Удалить %1$d лицо?</item>
         <item quantity="few">Удалить %1$d лица?</item>
         <item quantity="many">Удалить %1$d лиц?</item>
         <item quantity="other">Удалить %1$d лица?</item>
@@ -45,7 +45,7 @@
     <string name="faces_new_face">Новое лицо</string>
     <string name="faces_reprocess">Обработать лицо заново</string>
     <plurals name="faces_delete_n_faces">
-        <item quantity="one">Удалить 1 лицо</item>
+        <item quantity="one">Удалить %1$d лицо</item>
         <item quantity="few">Удалить %1$d лица</item>
         <item quantity="many">Удалить %1$d лиц</item>
         <item quantity="other">Удалить %1$d лица</item>

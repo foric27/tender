@@ -152,8 +152,8 @@
     <string name="label_cymbal">cymbal</string>
     <string name="label_dance_music">dance music</string>
     <string name="label_deer">deer</string>
-    <!-- label_dental_drill's_drill пропущен: апостроф в имени ресурса недопустим (aapt2: invalid entry name). Значение: dental drill / стоматологическая бормашина -->
-    <!-- Пропущены как ресурсы (дефис недопустим в имени Android-ресурса): label_ding-dong = дин-дон, label_fixed-wing_aircraft = самолёт с неподвижным крылом, label_new-age_music = нью-эйдж, label_single-lens_reflex_camera = зеркальная камера, label_tick-tock = тик-так -->
+    <!-- label_dental_drill's_drill is skipped: an apostrophe is not allowed in a resource name (aapt2: invalid entry name). Value: dental drill -->
+    <!-- Skipped as resources (a hyphen is not allowed in an Android resource name): label_ding-dong = ding-dong, label_fixed-wing_aircraft = fixed-wing aircraft, label_new-age_music = new-age music, label_single-lens_reflex_camera = single-lens reflex camera, label_tick-tock = tick-tock -->
     <string name="label_desk">desk</string>
     <string name="label_dhl">DHL</string>
     <string name="label_dial_tone">dial tone</string>

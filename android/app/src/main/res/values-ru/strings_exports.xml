@@ -27,7 +27,7 @@
     <string name="exports_delete_case_and_exports">Удалить случай и экспорты</string>
     <string name="exports_case_empty">Случай пуст.</string>
     <plurals name="exports_case_keeps">
-        <item quantity="one">Экспорт останется доступен вне случая, если не удалить и его.</item>
+        <item quantity="one">%1$d экспорт останется доступен вне случая, если не удалить и его.</item>
         <item quantity="few">%1$d экспорта останутся доступны вне случая, если не удалить и их.</item>
         <item quantity="many">%1$d экспортов останутся доступны вне случая, если не удалить и их.</item>
         <item quantity="other">%1$d экспорта останутся доступны вне случая, если не удалить и их.</item>

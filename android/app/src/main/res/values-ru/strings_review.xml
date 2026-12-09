@@ -2,7 +2,7 @@
 <!-- Review tab and review item (event) screen. -->
 <resources>
     <string name="review_title">Обзор</string>
-    <string name="review_mark_all_reviewed">Пометить все</string>
+    <string name="review_mark_all_reviewed">Пометить просмотренными</string>
     <string name="review_alerts">Тревоги</string>
     <string name="review_detections">Обнаружения</string>
     <string name="review_motion">Движение</string>
@@ -46,7 +46,7 @@
     </plurals>
     <string name="review_delete_title">Удалить этот элемент обзора и его записи?</string>
     <plurals name="review_delete_selected_title">
-        <item quantity="one">Удалить этот элемент обзора и его записи?</item>
+        <item quantity="one">Удалить %1$d элемент обзора и его записи?</item>
         <item quantity="few">Удалить %1$d элемента обзора и их записи?</item>
         <item quantity="many">Удалить %1$d элементов обзора и их записи?</item>
         <item quantity="other">Удалить %1$d элемента обзора и их записи?</item>

@@ -83,7 +83,7 @@
     <string name="chat_subtitle">Спросите Frigate о ваших камерах</string>
     <string name="settings_subtitle">Серверы и прямой эфир</string>
     <plurals name="n_clips">
-        <item quantity="one">1 клип</item>
+        <item quantity="one">%1$d клип</item>
         <item quantity="few">%1$d клипа</item>
         <item quantity="many">%1$d клипов</item>
         <item quantity="other">%1$d клипа</item>

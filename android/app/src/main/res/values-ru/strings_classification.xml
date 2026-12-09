@@ -4,7 +4,7 @@
     <string name="classification_select_all">Выбрать все</string>
     <string name="classification_put_in">Поместить в</string>
     <plurals name="classification_n_images">
-        <item quantity="one">1 изображение</item>
+        <item quantity="one">%1$d изображение</item>
         <item quantity="few">%1$d изображения</item>
         <item quantity="many">%1$d изображений</item>
         <item quantity="other">%1$d изображения</item>
@@ -33,7 +33,7 @@
     <string name="classification_model_trained">Модель обучена</string>
     <string name="classification_training_failed_message">Обучение не удалось. Каждому классу нужны изображения; классов должно быть не меньше двух.</string>
     <plurals name="classification_n_put_in">
-        <item quantity="one">1 изображение помещено в %2$s</item>
+        <item quantity="one">%1$d изображение помещено в %2$s</item>
         <item quantity="few">%1$d изображения помещено в %2$s</item>
         <item quantity="many">%1$d изображений помещено в %2$s</item>
         <item quantity="other">%1$d изображения помещено в %2$s</item>
@@ -52,7 +52,7 @@
     <string name="classification_rename_class">Переименовать класс</string>
     <string name="classification_delete_class_message">Класс и все его изображения будут удалены. После этого обучите модель заново.</string>
     <plurals name="classification_delete_n_images_q">
-        <item quantity="one">Удалить 1 изображение?</item>
+        <item quantity="one">Удалить %1$d изображение?</item>
         <item quantity="few">Удалить %1$d изображения?</item>
         <item quantity="many">Удалить %1$d изображений?</item>
         <item quantity="other">Удалить %1$d изображения?</item>
@@ -67,7 +67,7 @@
     <string name="classification_training_detail">Frigate обучает модель; это может занять несколько минут.</string>
     <string name="classification_two_classes_first">Сначала поместите изображения хотя бы в два класса.</string>
     <plurals name="classification_n_new_images">
-        <item quantity="one">1 новое изображение с прошлого обучения</item>
+        <item quantity="one">%1$d новое изображение с прошлого обучения</item>
         <item quantity="few">%1$d новых изображения с прошлого обучения</item>
         <item quantity="many">%1$d новых изображений с прошлого обучения</item>
         <item quantity="other">%1$d новых изображения с прошлого обучения</item>
@@ -85,7 +85,7 @@
     <string name="classification_move_to">Переместить в</string>
     <string name="classification_new_class">Новый класс</string>
     <plurals name="classification_delete_n_images">
-        <item quantity="one">Удалить 1 изображение</item>
+        <item quantity="one">Удалить %1$d изображение</item>
         <item quantity="few">Удалить %1$d изображения</item>
         <item quantity="many">Удалить %1$d изображений</item>
         <item quantity="other">Удалить %1$d изображения</item>
