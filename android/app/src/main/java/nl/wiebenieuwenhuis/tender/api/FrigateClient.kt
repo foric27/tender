@@ -38,6 +38,8 @@ sealed class FrigateException(message: String) : IOException(message) {
     class HttpsPort : FrigateException(L(R.string.error_https_port))
     /** A server certificate the system does not trust, and the user did not trust either. */
     class UntrustedCertificate : FrigateException(L(R.string.error_untrusted_certificate))
+    /** Cloudflare Access sent the request to its sign-in page, which an app cannot pass. */
+    class AccessLogin : FrigateException(L(R.string.error_access_login))
 }
 
 private val JSON_TYPE = "application/json".toMediaType()
@@ -116,6 +118,7 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
         }
         response.use { res ->
             val bytes = withContext(Dispatchers.IO) { res.body.bytes() }
+            if (isAccessLogin(res)) throw FrigateException.AccessLogin()
             if (ClientCertificate.isRefusal(res, bytes)) throw FrigateException.ProxyRefused()
             if (res.code == 401 || res.code == 403) throw FrigateException.Unauthorized()
             if (isHttpsPort(res.code, bytes)) throw FrigateException.HttpsPort()
@@ -520,6 +523,15 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
 
     companion object {
         fun of(url: String): FrigateClient? = runCatching { FrigateClient(url.toHttpUrl()) }.getOrNull()
+
+        /**
+         * Cloudflare Access without a valid token: the request was sent on to its sign-in page
+         * (`<team>.cloudflareaccess.com/cdn-cgi/access/login/…`), which answers with HTML.
+         */
+        fun isAccessLogin(res: okhttp3.Response): Boolean {
+            val url = res.request.url
+            return url.host.lowercase().endsWith("cloudflareaccess.com") || url.encodedPath.startsWith("/cdn-cgi/access/login")
+        }
 
         /** nginx's answer to plain http on an https port: Frigate's 8971 with TLS on. */
         fun isHttpsPort(code: Int, body: ByteArray): Boolean =

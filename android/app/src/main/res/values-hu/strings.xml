@@ -17,6 +17,7 @@
     <string name="error_unauthorized">Sikertelen bejelentkezés. Ellenőrizd a felhasználónevet és a jelszót.</string>
     <string name="error_not_frigate">Ez a cím nem úgy válaszolt, mint egy Frigate-szerver.</string>
     <string name="error_proxy_refused">A Frigate előtti proxy elutasította a kapcsolatot. Ha kliens-tanúsítványt kér, adj meg egyet.</string>
+    <string name="error_access_login">A Cloudflare Access itt bejelentkezést kér, amit az alkalmazás nem tud. Szerkeszd a szervert, és adj meg egy service tokent a Fejlécek alatt.</string>
     <string name="client_certificate">Kliens-tanúsítvány</string>
     <string name="client_certificate_subtitle">Olyan proxyhoz, amely ezt kéri</string>
     <string name="headers">Fejlécek</string>

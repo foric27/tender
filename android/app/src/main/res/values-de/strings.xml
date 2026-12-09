@@ -16,6 +16,7 @@
     <string name="error_unauthorized">Anmeldung fehlgeschlagen. Prüfe Benutzername und Passwort.</string>
     <string name="error_not_frigate">Diese Adresse antwortet nicht wie ein Frigate-Server.</string>
     <string name="error_proxy_refused">Der Proxy vor Frigate hat die Verbindung abgelehnt. Verlangt er ein Clientzertifikat, füge eins hinzu.</string>
+    <string name="error_access_login">Cloudflare Access verlangt hier eine Anmeldung, die die App nicht kann. Bearbeite den Server und füge unter Header ein Service-Token hinzu.</string>
     <string name="client_certificate">Clientzertifikat</string>
     <string name="client_certificate_subtitle">Für einen Proxy, der eins verlangt</string>
     <string name="headers">Header</string>

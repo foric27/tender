@@ -4561,6 +4561,28 @@
         }
       }
     },
+    "Cloudflare Access asks for a sign-in here, which the app can't do. Edit the server and add a service token under Headers.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare Access verlangt hier eine Anmeldung, die die App nicht kann. Bearbeite den Server und füge unter Header ein Service-Token hinzu."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Cloudflare Access itt bejelentkezést kér, amit az alkalmazás nem tud. Szerkeszd a szervert, és adj meg egy service tokent a Fejlécek alatt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare Access vraagt hier om in te loggen, en dat kan de app niet. Bewerk de server en voeg een service token toe onder Headers."
+          }
+        }
+      }
+    },
     "Configuration": {
       "localizations": {
         "de": {

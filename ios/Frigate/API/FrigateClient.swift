@@ -10,6 +10,8 @@ enum FrigateError: LocalizedError {
     case httpsPort
     /// The server's certificate is not one the system or the user trusts.
     case untrustedCertificate
+    /// Cloudflare Access sent the request to its sign-in page, which an app cannot pass.
+    case accessLogin
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +22,7 @@ enum FrigateError: LocalizedError {
         case .proxyRefused: return L("The proxy in front of Frigate refused the connection. If it asks for a client certificate, add one.")
         case .httpsPort: return L("This port uses https. Use https:// in the address.")
         case .untrustedCertificate: return L("The server's certificate is not trusted. Edit the server and choose Test and save to check it.")
+        case .accessLogin: return L("Cloudflare Access asks for a sign-in here, which the app can't do. Edit the server and add a service token under Headers.")
         }
     }
 }
@@ -131,6 +134,7 @@ final class FrigateClient: @unchecked Sendable {
             throw error
         }
         guard let http = response as? HTTPURLResponse else { return data }
+        if Self.isAccessLogin(http) { throw FrigateError.accessLogin }
         if ClientCertificate.isRefusal(http, body: data) { throw FrigateError.proxyRefused }
         if Self.isHTTPSPort(http, body: data) { throw FrigateError.httpsPort }
         if http.statusCode == 401 || http.statusCode == 403 { throw FrigateError.unauthorized }
@@ -140,6 +144,13 @@ final class FrigateClient: @unchecked Sendable {
             throw FrigateError.http(http.statusCode, detail)
         }
         return data
+    }
+
+    /// Cloudflare Access without a valid token: the request was sent on to its sign-in page
+    /// (`<team>.cloudflareaccess.com/cdn-cgi/access/login/…`), which answers with HTML.
+    static func isAccessLogin(_ http: HTTPURLResponse) -> Bool {
+        guard let url = http.url else { return false }
+        return (url.host?.lowercased() ?? "").hasSuffix("cloudflareaccess.com") || url.path.hasPrefix("/cdn-cgi/access/login")
     }
 
     /// nginx's answer to http:// on a port that serves https, as Frigate's port 8971 does by default.

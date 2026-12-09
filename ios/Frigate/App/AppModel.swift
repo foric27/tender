@@ -353,7 +353,7 @@ final class ServerConnection: Identifiable {
         guard !candidates.isEmpty else { status = .offline(FrigateError.invalidURL.localizedDescription); return }
 
         let server = self.server
-        var lastError: Error = FrigateError.notFrigate
+        var homeError: Error?, remoteError: Error?
         let picked: Attempt? = await withTaskGroup(of: Outcome.self) { group in
             for (url, remote) in candidates {
                 group.addTask {
@@ -379,7 +379,7 @@ final class ServerConnection: Identifiable {
                     }
                 case .failed(let remote, let error):
                     pending -= 1
-                    lastError = error
+                    if remote { remoteError = error } else { homeError = error }
                     if !remote {
                         homeFailed = true
                         if let remoteHit { group.cancelAll(); return remoteHit }
@@ -393,7 +393,7 @@ final class ServerConnection: Identifiable {
         }
         if Task.isCancelled { return }
         guard let a = picked else {
-            status = .offline(lastError.localizedDescription)
+            status = .offline(Self.shownError(home: homeError, remote: remoteError).localizedDescription)
             return
         }
         // Another address than before: the event feed must follow it.
@@ -410,6 +410,16 @@ final class ServerConnection: Identifiable {
         status = .online
         lastSeen = Date()
         await refresh()
+    }
+
+    /// Which error to show when neither address worked. An answer from a server (a refusal, a
+    /// sign-in page, a wrong password) says more than one that never came; between two of the
+    /// same kind the remote one, since away from home the home address only times out.
+    nonisolated static func shownError(home: Error?, remote: Error?) -> Error {
+        guard let remote else { return home ?? FrigateError.notFrigate }
+        guard let home else { return remote }
+        if home is FrigateError && !(remote is FrigateError) { return home }
+        return remote
     }
 
     private nonisolated static func attempt(_ url: URL, remote: Bool, server: ServerConfig) async throws -> Attempt {

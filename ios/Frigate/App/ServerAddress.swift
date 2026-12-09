@@ -139,8 +139,8 @@ enum ServerAddress {
             c.scheme = "https"
             if let secure = c.url { return await answers(secure, session: session) }
         }
-        // A proxy asking for a client certificate: there is something; the login says what.
-        if http.statusCode == 401 || ClientCertificate.isRefusal(http, body: data) { return Tried(answer: .frigate, url: base) }
+        // A proxy asking for a client certificate or a sign-in: there is something; the login says what.
+        if http.statusCode == 401 || ClientCertificate.isRefusal(http, body: data) || FrigateClient.isAccessLogin(http) { return Tried(answer: .frigate, url: base) }
         guard http.statusCode == 200, let text = String(data: data, encoding: .utf8) else { return Tried(answer: .other, url: base) }
         return Tried(answer: text.trimmingCharacters(in: .whitespacesAndNewlines).first?.isNumber == true ? .frigate : .other, url: base)
     }

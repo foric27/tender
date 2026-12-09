@@ -54,6 +54,10 @@ two headers:
 | `CF-Access-Client-Id` | the token's client ID |
 | `CF-Access-Client-Secret` | the token's client secret |
 
+Without a valid token Cloudflare sends the app to its sign-in page (a Google or email login, say),
+which an app cannot pass. Tender recognises that page and says a service token is needed. A policy
+for people in a browser can stay next to the Service Auth one.
+
 **nginx with a shared secret.**
 
 ```nginx

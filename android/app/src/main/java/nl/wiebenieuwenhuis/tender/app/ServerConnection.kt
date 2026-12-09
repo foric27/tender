@@ -311,7 +311,8 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         if (candidates.isEmpty()) { status = ConnectionStatus.Offline(FrigateException.InvalidUrl().message ?: ""); return }
         val srv = server
         val password = srv.password
-        var lastError: Throwable = FrigateException.NotFrigate()
+        var homeError: Throwable? = null
+        var remoteError: Throwable? = null
         val picked: Attempt? = coroutineScope {
             val jobs = candidates.map { (url, remote) ->
                 async(Dispatchers.IO) { runCatching { attempt(url, remote, srv, password) } }
@@ -320,9 +321,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
             val remoteJob = candidates.indexOfFirst { it.second }.takeIf { it >= 0 }?.let { jobs[it] }
             var result: Attempt? = null
             if (homeJob != null && remoteJob == null) {
-                homeJob.await().onSuccess { result = it }.onFailure { lastError = it }
+                homeJob.await().onSuccess { result = it }.onFailure { homeError = it }
             } else if (homeJob == null && remoteJob != null) {
-                remoteJob.await().onSuccess { result = it }.onFailure { lastError = it }
+                remoteJob.await().onSuccess { result = it }.onFailure { remoteError = it }
             } else if (homeJob != null && remoteJob != null) {
                 // Whichever finishes first.
                 val first = select<Pair<Boolean, Result<Attempt>>> {
@@ -330,13 +331,13 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
                     remoteJob.onAwait { true to it }
                 }
                 if (!first.first) {
-                    first.second.onSuccess { result = it }.onFailure { lastError = it }
-                    if (result == null) remoteJob.await().onSuccess { result = it }.onFailure { lastError = it }
+                    first.second.onSuccess { result = it }.onFailure { homeError = it }
+                    if (result == null) remoteJob.await().onSuccess { result = it }.onFailure { remoteError = it }
                 } else {
                     val remote = first.second.getOrNull()
-                    first.second.exceptionOrNull()?.let { lastError = it }
+                    first.second.exceptionOrNull()?.let { remoteError = it }
                     if (remote == null) {
-                        homeJob.await().onSuccess { result = it }.onFailure { lastError = it }
+                        homeJob.await().onSuccess { result = it }.onFailure { homeError = it }
                     } else {
                         // Give the home address a moment more; it wins when it answers.
                         val home = kotlinx.coroutines.withTimeoutOrNull(1500) { homeJob.await() }
@@ -348,8 +349,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
             result
         }
         val a = picked ?: run {
-            status = ConnectionStatus.Offline(lastError.message ?: L(R.string.not_reachable))
-            checkLocalNetwork(candidates.map { it.first }, lastError)
+            val shown = shownError(homeError, remoteError)
+            status = ConnectionStatus.Offline(shown.message ?: L(R.string.not_reachable))
+            checkLocalNetwork(candidates.map { it.first }, homeError ?: shown)
             return
         }
         localNetworkBlocked = false
@@ -365,6 +367,18 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         status = ConnectionStatus.Online
         lastSeen = Date()
         refresh()
+    }
+
+    /**
+     * Which error to show when neither address worked. An answer from a server (a refusal, a
+     * sign-in page, a wrong password) says more than one that never came; between two of the same
+     * kind the remote one, since away from home the home address only times out.
+     */
+    private fun shownError(home: Throwable?, remote: Throwable?): Throwable = when {
+        remote == null -> home ?: FrigateException.NotFrigate()
+        home == null -> remote
+        home is FrigateException && remote !is FrigateException -> home
+        else -> remote
     }
 
     /**
