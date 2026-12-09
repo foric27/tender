@@ -151,7 +151,7 @@ import nl.wiebenieuwenhuis.tender.ui.components.MonoDigits
 import nl.wiebenieuwenhuis.tender.ui.components.RemoteImage
 import nl.wiebenieuwenhuis.tender.ui.components.ScreenScaffold
 import nl.wiebenieuwenhuis.tender.ui.components.SectionLabel
-import nl.wiebenieuwenhuis.tender.ui.components.VideoSurface
+import nl.wiebenieuwenhuis.tender.ui.components.ZoomableVideoSurface
 import nl.wiebenieuwenhuis.tender.ui.components.load
 import nl.wiebenieuwenhuis.tender.ui.components.rememberVideoPlayer
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
@@ -544,10 +544,8 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     @Composable
     fun Video(modifier: Modifier) {
         Box(modifier.background(Color.Black)) {
-            VideoSurface(player, Modifier.matchParentSize())
-            Box(Modifier.matchParentSize().pointerInput(Unit) {
-                detectTapGestures { overlayVisible = !overlayVisible; keepOverlay() }
-            })
+            // Pinch to zoom, as in playback; a tap shows or hides the controls.
+            ZoomableVideoSurface(player, Modifier.matchParentSize()) { overlayVisible = !overlayVisible; keepOverlay() }
             // A still of the object while the video loads, as Frigate shows its snapshot first.
             if (!ps.appeared && !noRecording && posterUrl != null) {
                 RemoteImage(posterUrl, Modifier.matchParentSize(), contentScale = ContentScale.Fit)
@@ -839,8 +837,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         if (immersive) {
             // Full-screen video. A tap shows or hides the controls; they hide by themselves after 4 seconds of playback.
             nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { Box(Modifier.fillMaxSize().background(Color.Black)) {
-                VideoSurface(player, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { overlayVisible = !overlayVisible; keepOverlay() } })
+                ZoomableVideoSurface(player, Modifier.fillMaxSize()) { overlayVisible = !overlayVisible; keepOverlay() }
                 if (!ps.appeared && !noRecording && posterUrl != null) RemoteImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 PlayerStatus(showPlay = !overlayVisible)
                 AnimatedVisibility(overlayVisible, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {

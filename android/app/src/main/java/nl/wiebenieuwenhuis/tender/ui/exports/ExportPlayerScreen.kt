@@ -204,7 +204,7 @@ private fun ExportPlayer(entry: ExportEntry) {
                     ) {
                         PlayerTexture(
                             player.exo, player.videoAspect,
-                            Modifier.fillMaxSize().zoomable(onTap = { overlayVisible = !overlayVisible; overlayToken++ }),
+                            Modifier.fillMaxSize().zoomable(aspect = player.videoAspect.takeIf { it > 0f }, onTap = { overlayVisible = !overlayVisible; overlayToken++ }),
                         )
                         val err = player.error
                         if (err != null) {
