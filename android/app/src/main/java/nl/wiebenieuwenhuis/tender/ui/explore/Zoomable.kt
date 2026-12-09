@@ -179,22 +179,28 @@ private suspend fun PointerInputScope.detectFingers(zoomed: () -> Boolean, onEnd
  * Pinch (or a mouse wheel) to zoom a picture, drag to move it while zoomed, double-tap to zoom in or back out.
  * A single finger on an unzoomed picture is left alone, so the screen around it still scrolls.
  * `onTap`: a single tap (a video's controls).
+ * `aspect`: a video's shape when it is shown fitted with black bars. Panning then stops at the picture's
+ * edges, and a double tap on a letterboxed picture fills the box in one step, as in playback.
  */
-fun Modifier.zoomable(maxScale: Float = 5f, onTap: (() -> Unit)? = null): Modifier = composed {
+fun Modifier.zoomable(maxScale: Float = 5f, aspect: Float? = null, onTap: (() -> Unit)? = null): Modifier = composed {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     this
         .clipToBounds()
-        .pointerInput(Unit) {
+        .pointerInput(aspect) {
             detectPinch({ scale > 1f }) { centroid, pan, zoom ->
-                pinchStep(scale, offset, centroid, pan, zoom, size, maxScale).let { (s, o) -> scale = s; offset = o }
+                pinchStep(scale, offset, centroid, pan, zoom, size, maxScale, aspect).let { (s, o) -> scale = s; offset = o }
             }
         }
-        .pointerInput(Unit) {
+        .pointerInput(aspect) {
             detectTapGestures(onTap = onTap?.let { f -> { _ -> f() } }, onDoubleTap = { at ->
-                // In on the tapped spot, or back out.
-                if (scale > 1f) { scale = 1f; offset = Offset.Zero }
-                else pinchStep(1f, Offset.Zero, at, Offset.Zero, 2.5f, size, maxScale).let { (s, o) -> scale = s; offset = o }
+                // In on the tapped spot (a letterboxed video: filling the box), or back out.
+                val filled = fillScale(size, aspect)
+                when {
+                    scale > 1f -> { scale = 1f; offset = Offset.Zero }
+                    filled > 1.2f -> { scale = filled; offset = Offset.Zero }
+                    else -> pinchStep(1f, Offset.Zero, at, Offset.Zero, 2.5f, size, maxScale, aspect).let { (s, o) -> scale = s; offset = o }
+                }
             })
         }
         .graphicsLayer {
