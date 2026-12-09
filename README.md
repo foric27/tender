@@ -11,7 +11,7 @@ Website: [sweebee.github.io/tender](https://sweebee.github.io/tender/)
 | App | Folder | Built with | Requires | Get it |
 | --- | --- | --- | --- | --- |
 | iPhone, iPad and Mac | [`ios/`](ios) | SwiftUI, Mac Catalyst, no third-party dependencies | iOS 17, macOS 14, Xcode 26 | [App Store](https://apps.apple.com/app/id6833388470), [TestFlight](https://testflight.apple.com/join/s6KEWhy1) |
-| Android and Android TV | [`android/`](android) | Kotlin, Jetpack Compose, Material 3 | Android 9 (API 28) | [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender) |
+| Android and Android TV | [`android/`](android) | Kotlin, Jetpack Compose, Material 3 | Android 9 (API 28) | [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender), [test builds](#android-test-builds) |
 
 Both apps have the same screens and follow Frigate's web UI for names and flows. A feature or
 fix in one goes into the other too, unless the platform does not allow it.
@@ -115,7 +115,8 @@ open ios/Frigate.xcodeproj
 
 Pick an iPhone simulator, or "My Mac (Mac Catalyst)", and run.
 
-**Android:** install it from [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender).
+**Android:** install it from [Google Play](https://play.google.com/store/apps/details?id=nl.wiebenieuwenhuis.tender),
+or get the test builds (see [Android test builds](#android-test-builds)).
 To build it yourself, from `android/`:
 
 ```bash
@@ -248,7 +249,29 @@ group "Testers".
 App Store Connect: "Tender for Frigate" (bundle ID `nl.wiebenieuwenhuis.frigate`, team
 EBTM3728EJ). The internal group "Intern" gets every build automatically.
 
-The Android app has no store release yet.
+## Android test builds
+
+Anyone can test new Android builds before they reach the store:
+
+1. Join the Google Group
+   [tender-for-frigate-testers](https://groups.google.com/g/tender-for-frigate-testers) with the
+   Google account you use in the Play Store.
+2. Open <https://play.google.com/apps/testing/nl.wiebenieuwenhuis.tender> and choose
+   *Become a tester*.
+3. Install or update Tender from Google Play; you get the test build in place of the store
+   version. To go back, leave the test on the same page, then uninstall and reinstall Tender.
+
+Feedback goes to the [issues](https://github.com/sweebee/tender/issues).
+
+## Releasing (Android)
+
+```bash
+android/scripts/play-upload.py --build "<what changed>"   # closed test track Alpha
+```
+
+The script builds the signed bundle and uploads it to the closed test track with the Play
+Developer API; Google reviews it before testers get it. Production releases are promoted in
+Play Console. Setup: [docs/android-testing.md](docs/android-testing.md).
 
 ## Contributing
 
