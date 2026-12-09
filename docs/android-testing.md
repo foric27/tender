@@ -10,6 +10,12 @@ through a Google Group, and a script that uploads a build to it.
 - **Internal testing**, for a short list of Google accounts (at most 100). No review, so a build
   is there within minutes. Handy for trying a build on your own devices first.
 
+**Joining as a tester:** join the Google Group
+[tender-for-frigate-testers](https://groups.google.com/g/tender-for-frigate-testers) with the
+Google account used in the Play Store, then open
+<https://play.google.com/apps/testing/nl.wiebenieuwenhuis.tender> and choose *Become a tester*.
+Feedback goes to the GitHub issues.
+
 Testers keep the normal app: a test build replaces the store version on their device. After
 leaving the test (from the test link) they keep the test build until a store version with a
 higher version code comes out.
@@ -29,6 +35,8 @@ The version code is the commit count (`git rev-list --count HEAD`), so every upl
 commit; a version code Play has seen once cannot be uploaded again.
 
 ## Setting it up once
+
+Done for Tender on 9 December 2026; kept here for reference.
 
 **1. The testers' Google Group.** At groups.google.com, create a group (for instance
 "Tender testers") with *Who can join* set to *Anyone on the web can ask* or *Anyone can join*,
