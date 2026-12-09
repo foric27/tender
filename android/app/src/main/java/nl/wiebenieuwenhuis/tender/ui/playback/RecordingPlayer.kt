@@ -307,11 +307,33 @@ fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifie
  * fills its box need not.
  */
 @Composable
-fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: Any? = null, serverId: String = "", panoramaCamera: String? = null, onTap: () -> Unit) {
+fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: Any? = null, serverId: String = "", panoramaCamera: String? = null, onTap: () -> Unit) =
+    ZoomableVideo(player.exo, player.videoAspect, modifier, key, serverId, panoramaCamera, onTap)
+
+/** The same for a plain ExoPlayer (a review item's or tracked object's clip): its shape comes from the player. */
+@Composable
+fun ZoomableVideo(player: ExoPlayer, modifier: Modifier = Modifier, onTap: () -> Unit) {
+    var aspect by remember(player) { mutableFloatStateOf(player.videoSize.aspect()) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                videoSize.aspect().takeIf { it > 0f }?.let { aspect = it }
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    ZoomableVideo(player, aspect, modifier, onTap = onTap)
+}
+
+private fun VideoSize.aspect(): Float = if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 0f
+
+@Composable
+private fun ZoomableVideo(exo: ExoPlayer, videoAspect: Float, modifier: Modifier = Modifier, key: Any? = null, serverId: String = "", panoramaCamera: String? = null, onTap: () -> Unit) {
     var scale by remember(key) { mutableFloatStateOf(1f) }
     var offset by remember(key) { mutableStateOf(Offset.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
-    val aspect = player.videoAspect.takeIf { it > 0f }
+    val aspect = videoAspect.takeIf { it > 0f }
     val panorama = panoramaCamera != null && aspect != null && Panorama.isPanoramic(aspect)
     // No longer a panorama (the next camera's picture turned out not to be one, after the previous
     // camera's shape had made it look like one): back to the whole picture.
@@ -355,7 +377,7 @@ fun ZoomableVideo(player: RecordingPlayer, modifier: Modifier = Modifier, key: A
             },
     ) {
         PlayerTexture(
-            player.exo, player.videoAspect,
+            exo, videoAspect,
             Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
         )
     }

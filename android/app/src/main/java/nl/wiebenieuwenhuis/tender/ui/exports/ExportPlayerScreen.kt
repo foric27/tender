@@ -69,9 +69,8 @@ import nl.wiebenieuwenhuis.tender.ui.components.ScreenScaffold
 import nl.wiebenieuwenhuis.tender.ui.components.ServerBadge
 import nl.wiebenieuwenhuis.tender.ui.components.SmallSpinner
 import nl.wiebenieuwenhuis.tender.ui.components.TextPromptDialog
-import nl.wiebenieuwenhuis.tender.ui.explore.zoomable
 import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackOverlayControls
-import nl.wiebenieuwenhuis.tender.ui.playback.PlayerTexture
+import nl.wiebenieuwenhuis.tender.ui.playback.ZoomableVideo
 import nl.wiebenieuwenhuis.tender.ui.playback.VideoSpinner
 import nl.wiebenieuwenhuis.tender.ui.playback.playbackKeys
 import nl.wiebenieuwenhuis.tender.ui.playback.rememberKeyFocus
@@ -202,10 +201,7 @@ private fun ExportPlayer(entry: ExportEntry) {
                             .clip(RoundedCornerShape(if (wide) 12.dp else 0.dp))
                             .aspectRatio(camera?.aspectRatio ?: (16f / 9f)).background(Color.Black),
                     ) {
-                        PlayerTexture(
-                            player.exo, player.videoAspect,
-                            Modifier.fillMaxSize().zoomable(aspect = player.videoAspect.takeIf { it > 0f }, onTap = { overlayVisible = !overlayVisible; overlayToken++ }),
-                        )
+                        ZoomableVideo(player, Modifier.fillMaxSize()) { overlayVisible = !overlayVisible; overlayToken++ }
                         val err = player.error
                         if (err != null) {
                             Text(err, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(16.dp))

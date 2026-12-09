@@ -6,14 +6,6 @@ import androidx.lifecycle.Lifecycle
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.view.ViewGroup
-import android.view.TextureView
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.Alignment
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import nl.wiebenieuwenhuis.tender.ui.explore.zoomable
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -148,33 +140,6 @@ fun ExoPlayer.load(url: String, startMs: Long = 0, play: Boolean = true) {
     setMediaItem(item, startMs)
     prepare()
     playWhenReady = play
-}
-
-/**
- * The picture of an ExoPlayer with pinch to zoom, drag to pan while zoomed and double-tap to fill or
- * zoom back out, as in playback. On a TextureView, which can be scaled; a SurfaceView cannot.
- * `onTap`: a single tap (the controls).
- */
-@Composable
-fun ZoomableVideoSurface(player: ExoPlayer, modifier: Modifier = Modifier, onTap: () -> Unit) {
-    var aspect by remember(player) { mutableFloatStateOf(player.videoSize.let { if (it.width > 0 && it.height > 0) it.width * it.pixelWidthHeightRatio / it.height else 0f }) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onVideoSizeChanged(size: VideoSize) {
-                if (size.width > 0 && size.height > 0) aspect = size.width * size.pixelWidthHeightRatio / size.height
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
-    Box(modifier.background(Color.Black).zoomable(maxScale = 6f, aspect = aspect.takeIf { it > 0f }, onTap = onTap), contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { c -> TextureView(c).also { player.setVideoTextureView(it) } },
-            update = { player.setVideoTextureView(it) },
-            onRelease = { player.clearVideoTextureView(it) },
-            modifier = if (aspect > 0f) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize(),
-        )
-    }
 }
 
 /** The picture of an ExoPlayer, without controls (screens draw their own). */
