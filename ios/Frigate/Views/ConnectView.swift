@@ -12,6 +12,8 @@ struct ConnectView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var showPassword = false
+    /// Sign in at a proxy in front of Frigate with Basic auth instead of at Frigate.
+    @State private var basicAuth = false
     @State private var useRemote = false
     @State private var remoteURL = ""
     @State private var testing = false
@@ -80,6 +82,10 @@ struct ConnectView: View {
                     resultLine(.url)
                     field("Username", text: $username, placeholder: L("Optional"), field: .user)
                     field("Password", text: $password, placeholder: L("Optional"), field: .password, secure: true)
+                    PickerRow(title: L("Sign in with"),
+                              subtitle: basicAuth ? L("Sent with every request, for a proxy like Authentik") : L("Frigate's own login"),
+                              options: [false, true], selection: basicAuth,
+                              label: { $0 ? L("Proxy (Basic)") : "Frigate" }) { basicAuth = $0 }
                     ToggleRow(title: L("Remote address"), subtitle: L("Fallback when not on home Wi-Fi"), isOn: useRemote) { on in
                         withAnimation { useRemote = on }
                     }
@@ -200,6 +206,7 @@ struct ConnectView: View {
         .onChange(of: [url, remoteURL, username, password]) { resetResults() }
         .onChange(of: headers) { resetResults() }
         .onChange(of: useRemote) { resetResults() }
+        .onChange(of: basicAuth) { resetResults(); error = nil }
         .onAppear(perform: populate)
         .task { if existing == nil { await scanner.scan() } }
     }
@@ -452,6 +459,7 @@ struct ConnectView: View {
         name = s.name
         url = s.url
         username = s.username ?? ""
+        basicAuth = s.basicAuth == true
         password = s.password ?? ""
         remoteURL = s.remoteURL ?? ""
         useRemote = !(s.remoteURL ?? "").isEmpty
@@ -481,7 +489,8 @@ struct ConnectView: View {
         let remoteGuesses = wantsRemote ? ServerAddress.candidates(remoteURL) : []
         if wantsRemote && remoteGuesses.isEmpty { error = FrigateError.invalidURL.localizedDescription; return }
         // The test uses the certificates chosen here (or none), before anything is saved.
-        let choice = ClientCertificate.Choice(certificateIdentity, trusted: trusted, headers: ProxyHeaders.dictionary(headers),
+        let sent = ProxyHeaders.with(ProxyHeaders.dictionary(headers), basic: basicAuth, user: username, password: password)
+        let choice = ClientCertificate.Choice(certificateIdentity, trusted: trusted, headers: sent,
                                               for: guesses + remoteGuesses)
         var (localReach, remoteReach) = await reach(guesses, remoteGuesses, timeout: 4, certificate: choice)
         // Nothing replied at all (each try timed out): often a slow or new connection, such as the
@@ -523,6 +532,7 @@ struct ConnectView: View {
         server.name = name.trimmingCharacters(in: .whitespaces).isEmpty ? (base.host ?? "Frigate") : name.trimmingCharacters(in: .whitespaces)
         server.url = base.absoluteString
         server.username = username.isEmpty ? nil : username
+        server.basicAuth = basicAuth ? true : nil
         server.remoteURL = remoteBase?.absoluteString
         server.trustedCertificates = trusted.isEmpty ? nil : trusted.sorted()
 

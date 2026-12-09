@@ -154,7 +154,7 @@ final class PushManager {
                 privateKey: key.rawRepresentation, auth: auth, token: token, environment: Self.environment,
                 cameraNames: Dictionary(conn.cameras.map { ($0.name, $0.displayName) }) { a, _ in a },
                 authToken: Self.authToken(conn.server),
-                headers: { let h = ProxyHeaders.dictionary(ProxyHeaders.stored(for: serverID)); return h.isEmpty ? nil : h }(),
+                headers: { let h = ProxyHeaders.all(for: conn.server); return h.isEmpty ? nil : h }(),
                 canPause: conn.isAdmin)
             Self.applyTLS(conn.server, to: &sub)
             do {
@@ -263,7 +263,7 @@ final class PushManager {
                 // The role is known once connected.
                 if case .online = conn.status { updated.canPause = conn.isAdmin }
             }
-            let headers = ProxyHeaders.dictionary(ProxyHeaders.stored(for: server.id))
+            let headers = ProxyHeaders.all(for: server)
             updated.headers = headers.isEmpty ? nil : headers
             Self.applyTLS(server, to: &updated)
             if updated != sub {

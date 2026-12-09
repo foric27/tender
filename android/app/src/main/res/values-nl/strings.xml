@@ -16,6 +16,7 @@
     <string name="error_not_frigate">Dit adres reageerde niet als een Frigate-server.</string>
     <string name="error_proxy_refused">De proxy voor Frigate weigerde de verbinding. Vraagt die om een clientcertificaat, voeg er dan een toe.</string>
     <string name="error_access_login">Cloudflare Access vraagt hier om in te loggen, en dat kan de app niet. Bewerk de server en voeg een service token toe onder Headers.</string>
+    <string name="error_proxy_basic">De proxy voor Frigate vraagt om een gebruikersnaam en wachtwoord. Bewerk de server en zet Inloggen via op Proxy (Basic).</string>
     <string name="client_certificate">Clientcertificaat</string>
     <string name="client_certificate_subtitle">Voor een proxy die erom vraagt</string>
     <string name="headers">Headers</string>

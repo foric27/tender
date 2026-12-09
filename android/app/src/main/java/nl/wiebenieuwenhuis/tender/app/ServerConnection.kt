@@ -584,7 +584,8 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         /** Checks the server responds, logging in first when credentials are set. Returns the version. */
         suspend fun authenticate(client: FrigateClient, server: ServerConfig, password: String?): String {
             val user = server.username
-            if (!user.isNullOrEmpty()) {
+            // With Basic auth the proxy signs in, on every request ([ProxyHeaders]), and Frigate trusts it.
+            if (server.basicAuth != true && !user.isNullOrEmpty()) {
                 // Probe first: an unauthenticated port answers without a login.
                 runCatching { return client.version(5) }
                 client.login(user, password ?: "")

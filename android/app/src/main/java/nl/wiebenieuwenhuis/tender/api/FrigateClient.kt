@@ -19,6 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
@@ -32,6 +33,8 @@ sealed class FrigateException(message: String) : IOException(message) {
     class Http(val code: Int, val detail: String?) :
         FrigateException(L(R.string.error_http, code, detail?.let { ": $it" } ?: ""))
     class Unauthorized : FrigateException(L(R.string.error_unauthorized))
+    /** A proxy in front of Frigate asks for a Basic sign-in that the app did not send. */
+    class ProxyBasic : FrigateException(L(R.string.error_proxy_basic))
     class NotFrigate : FrigateException(L(R.string.error_not_frigate))
     class ProxyRefused : FrigateException(L(R.string.error_proxy_refused))
     /** Plain http to Frigate's https port (8971 with TLS on). */
@@ -120,7 +123,7 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
             val bytes = withContext(Dispatchers.IO) { res.body.bytes() }
             if (isAccessLogin(res)) throw FrigateException.AccessLogin()
             if (ClientCertificate.isRefusal(res, bytes)) throw FrigateException.ProxyRefused()
-            if (res.code == 401 || res.code == 403) throw FrigateException.Unauthorized()
+            if (res.code == 401 || res.code == 403) throw unauthorized(res)
             if (isHttpsPort(res.code, bytes)) throw FrigateException.HttpsPort()
             if (!res.isSuccessful) {
                 val obj = runCatching { FrigateJson.parseToJsonElement(bytes.decodeToString()) }.getOrNull()
@@ -128,6 +131,13 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
             }
             return bytes
         }
+    }
+
+    /** A refused sign-in: a proxy's Basic challenge without one sent is not about Frigate's login. */
+    private fun unauthorized(res: Response): FrigateException {
+        val basicAsked = res.header("WWW-Authenticate")?.startsWith("Basic", ignoreCase = true) == true
+        val basicSent = res.request.header("Authorization")?.startsWith("Basic ", ignoreCase = true) == true
+        return if (basicAsked && !basicSent) FrigateException.ProxyBasic() else FrigateException.Unauthorized()
     }
 
     private fun successOrThrow(bytes: ByteArray) {
@@ -509,7 +519,7 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
             if (!res.isSuccessful) {
                 val text = res.body.string()
                 val obj = runCatching { FrigateJson.parseToJsonElement(text) }.getOrNull()
-                if (res.code == 401) throw FrigateException.Unauthorized()
+                if (res.code == 401) throw unauthorized(res)
                 throw FrigateException.Http(res.code, obj["error"].str() ?: obj["message"].str() ?: obj["detail"].str())
             }
             val source = res.body.source()

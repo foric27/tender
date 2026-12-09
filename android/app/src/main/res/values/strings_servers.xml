@@ -26,6 +26,10 @@
     <string name="server_url">Server URL</string>
     <string name="username">Username</string>
     <string name="password">Password</string>
+    <string name="sign_in_with">Sign in with</string>
+    <string name="sign_in_proxy_basic">Proxy (Basic)</string>
+    <string name="sign_in_frigate_info">Frigate\'s own login</string>
+    <string name="sign_in_proxy_basic_info">Sent with every request, for a proxy like Authentik</string>
     <string name="optional">Optional</string>
     <string name="remote_address">Remote address</string>
     <string name="remote_address_subtitle">Fallback when not on home Wi-Fi</string>

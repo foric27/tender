@@ -81,6 +81,7 @@ import nl.wiebenieuwenhuis.tender.app.ServerConfig
 import nl.wiebenieuwenhuis.tender.app.ServerConnection
 import nl.wiebenieuwenhuis.tender.ui.ConnectRoute
 import nl.wiebenieuwenhuis.tender.ui.LocalNav
+import nl.wiebenieuwenhuis.tender.ui.components.ChoiceRow
 import nl.wiebenieuwenhuis.tender.ui.components.ConfirmDialog
 import nl.wiebenieuwenhuis.tender.ui.components.PasswordField
 import nl.wiebenieuwenhuis.tender.ui.components.ProgressButton
@@ -108,6 +109,8 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     var url by rememberSaveable { mutableStateOf(existing?.url ?: "") }
     var username by rememberSaveable { mutableStateOf(existing?.username ?: "") }
     var password by rememberSaveable { mutableStateOf(existing?.password ?: "") }
+    /** Sign in at a proxy in front of Frigate with Basic auth instead of at Frigate. */
+    var basicAuth by rememberSaveable { mutableStateOf(existing?.basicAuth == true) }
     var useRemote by rememberSaveable { mutableStateOf(!existing?.remoteUrl.isNullOrEmpty()) }
     var remoteUrl by rememberSaveable { mutableStateOf(existing?.remoteUrl ?: "") }
     var certAlias by rememberSaveable { mutableStateOf(existing?.certAlias) }
@@ -129,9 +132,11 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
     var remoteResult by remember { mutableStateOf<AddressResult?>(null) }
     // One address worked and the other did not: the next press saves anyway.
     var saveAnyway by remember { mutableStateOf(false) }
-    LaunchedEffect(url, remoteUrl, username, password, useRemote, headers) {
+    LaunchedEffect(url, remoteUrl, username, password, useRemote, headers, basicAuth) {
         localResult = null; remoteResult = null; saveAnyway = false
     }
+    // An error about how to sign in is old news once the choice changes.
+    LaunchedEffect(basicAuth) { error = null }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmRemoveCertificate by remember { mutableStateOf(false) }
     val scanner = remember { NetworkScanner() }
@@ -161,7 +166,8 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
         headersProblem(headers, context)?.let { error = it; return@launch }
         testing = true
         // The test uses the certificates chosen here (or none), before anything is saved.
-        val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses, trusted.toSet(), ProxyHeaders.map(headers))
+        val sent = ProxyHeaders.with(ProxyHeaders.map(headers), basicAuth, username, password)
+        val testHttp = ClientCertificate.testClient(certAlias, guesses + remoteGuesses, trusted.toSet(), sent)
         try {
             // Android 17: a server at home (or a name that resolves to one) needs local network access.
             val local = !LocalNetwork.granted &&
@@ -205,6 +211,7 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
                 name = name.trim().ifEmpty { base.host },
                 url = baseStr,
                 username = username.ifEmpty { null },
+                basicAuth = basicAuth.takeIf { it },
                 remoteUrl = remoteBase?.toString()?.trimEnd('/'),
                 certAlias = certAlias,
                 trustedCertificates = trusted.takeIf { it.isNotEmpty() }?.sorted(),
@@ -283,6 +290,14 @@ fun ConnectScreen(route: ConnectRoute, onboarding: Boolean = false) {
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
                 PasswordField(password, { password = it }, stringResource(R.string.password))
+                SectionCard {
+                    ChoiceRow(
+                        stringResource(R.string.sign_in_with), listOf(false, true), basicAuth,
+                        label = { if (it) stringResource(R.string.sign_in_proxy_basic) else "Frigate" },
+                        onSelect = { basicAuth = it },
+                        subtitle = stringResource(if (basicAuth) R.string.sign_in_proxy_basic_info else R.string.sign_in_frigate_info),
+                    )
+                }
                 SectionCard {
                     SwitchRow(stringResource(R.string.remote_address), useRemote, { useRemote = it }, subtitle = stringResource(R.string.remote_address_subtitle))
                 }

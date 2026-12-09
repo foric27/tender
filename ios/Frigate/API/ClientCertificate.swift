@@ -310,6 +310,13 @@ enum ClientCertificate {
             let testing = choice.flatMap { $0.hosts.contains(host.lowercased()) ? $0.trusted : nil }
             return ServerTrust.answer(challenge, trusted: testing)
         }
+        // A proxy's Basic sign-in, asked by a web view's own requests: the server's user name and
+        // password, once (a second ask means they are wrong).
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodHTTPBasic {
+            guard challenge.previousFailureCount == 0,
+                  let credential = ProxyHeaders.basicCredential(ProxyHeaders.forHost(host, choice: choice)) else { return (.performDefaultHandling, nil) }
+            return (.useCredential, credential)
+        }
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate else { return (.performDefaultHandling, nil) }
         asking.withLock { _ = $0.insert(host.lowercased()) }
         guard let identity = identity(forHost: host, choice: choice) else { return (.performDefaultHandling, nil) }

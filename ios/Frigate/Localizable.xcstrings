@@ -7839,6 +7839,28 @@
         }
       }
     },
+    "Frigate's own login": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die eigene Anmeldung von Frigate"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Frigate saját bejelentkezése"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De eigen login van Frigate"
+          }
+        }
+      }
+    },
     "Frigate's own push notifications, to browsers and devices registered in its web interface.": {
       "localizations": {
         "de": {
@@ -12590,6 +12612,28 @@
         }
       }
     },
+    "Proxy (Basic)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy (Basic)"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy (Basic)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy (Basic)"
+          }
+        }
+      }
+    },
     "PTZ": {
       "shouldTranslate": false
     },
@@ -14752,6 +14796,28 @@
         }
       }
     },
+    "Sent with every request, for a proxy like Authentik": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird mit jeder Anfrage gesendet, für einen Proxy wie Authentik"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minden kéréssel elküldve, például Authentik proxyhoz"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaat mee met elk verzoek, voor een proxy zoals Authentik"
+          }
+        }
+      }
+    },
     "Show values": {
       "localizations": {
         "de": {
@@ -14770,6 +14836,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waarden tonen"
+          }
+        }
+      }
+    },
+    "Sign in with": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmelden über"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bejelentkezés módja"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inloggen via"
           }
         }
       }
@@ -17724,6 +17812,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het beeld verschijnt zodra Frigate de stream heeft."
+          }
+        }
+      }
+    },
+    "The proxy in front of Frigate asks for a username and password. Edit the server and set Sign in with to Proxy (Basic).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Proxy vor Frigate fragt nach Benutzername und Passwort. Bearbeite den Server und stelle „Anmelden über“ auf Proxy (Basic)."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Frigate előtti proxy felhasználónevet és jelszót kér. Szerkeszd a szervert, és a Bejelentkezés módjánál válaszd a Proxy (Basic) lehetőséget."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De proxy voor Frigate vraagt om een gebruikersnaam en wachtwoord. Bewerk de server en zet Inloggen via op Proxy (Basic)."
           }
         }
       }

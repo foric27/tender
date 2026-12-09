@@ -26,6 +26,10 @@
     <string name="server_url">Szerver URL-je</string>
     <string name="username">Felhasználónév</string>
     <string name="password">Jelszó</string>
+    <string name="sign_in_with">Bejelentkezés módja</string>
+    <string name="sign_in_proxy_basic">Proxy (Basic)</string>
+    <string name="sign_in_frigate_info">A Frigate saját bejelentkezése</string>
+    <string name="sign_in_proxy_basic_info">Minden kéréssel elküldve, például Authentik proxyhoz</string>
     <string name="optional">Nem kötelező</string>
     <string name="remote_address">Távoli cím</string>
     <string name="remote_address_subtitle">Tartalék, ha nem az otthoni Wi-Fin vagy</string>

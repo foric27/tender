@@ -26,6 +26,10 @@
     <string name="server_url">Server-URL</string>
     <string name="username">Gebruikersnaam</string>
     <string name="password">Wachtwoord</string>
+    <string name="sign_in_with">Inloggen via</string>
+    <string name="sign_in_proxy_basic">Proxy (Basic)</string>
+    <string name="sign_in_frigate_info">De eigen login van Frigate</string>
+    <string name="sign_in_proxy_basic_info">Gaat mee met elk verzoek, voor een proxy zoals Authentik</string>
     <string name="optional">Optioneel</string>
     <string name="remote_address">Extern adres</string>
     <string name="remote_address_subtitle">Als je niet op je thuisnetwerk zit</string>

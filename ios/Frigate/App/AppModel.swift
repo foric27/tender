@@ -432,7 +432,8 @@ final class ServerConnection: Identifiable {
 
     /// Checks the server responds, logging in first when credentials are set. Returns the version.
     nonisolated static func authenticate(client: FrigateClient, server: ServerConfig, password: String?) async throws -> String {
-        if let user = server.username, !user.isEmpty {
+        // With Basic auth the proxy signs in, on every request (`ProxyHeaders`), and Frigate trusts it.
+        if server.basicAuth != true, let user = server.username, !user.isEmpty {
             // Probe first: an unauthenticated port answers without a login.
             if let v = try? await client.version(timeout: 5) { return v }
             try await client.login(user: user, password: password ?? "")
@@ -868,6 +869,8 @@ final class AppModel {
 
     func save(_ server: ServerConfig, password: String?) {
         var server = server
+        // Before the list changes, which builds the server's Basic header from it (`ProxyHeaders`).
+        server.password = password
         if let i = servers.firstIndex(where: { $0.id == server.id }) {
             servers[i] = server
         } else {
@@ -875,7 +878,6 @@ final class AppModel {
             server.tintIndex = (0..<Theme.serverTints.count).first { !used.contains($0) } ?? servers.count
             servers.append(server)
         }
-        server.password = password
         let conn = ServerConnection(server: server)
         connections[server.id] = conn
         if servers.count == 1 { scope = .server(server.id) }

@@ -163,7 +163,9 @@ from the Android key store on Android. See [docs/client-certificates.md](docs/cl
 
 For a proxy or tunnel that lets a request through only with a header (Pangolin's header
 authentication, Cloudflare Access service tokens), a server can carry custom headers, sent only to
-that server's addresses. See [docs/custom-headers.md](docs/custom-headers.md).
+that server's addresses. A proxy that signs in with a username and password (Authentik, basic
+auth) can take the server's own username and password: set Sign in with to Proxy (Basic). See
+[docs/custom-headers.md](docs/custom-headers.md).
 
 ## Implementation notes
 

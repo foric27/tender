@@ -26,6 +26,10 @@
     <string name="server_url">Server-URL</string>
     <string name="username">Benutzername</string>
     <string name="password">Passwort</string>
+    <string name="sign_in_with">Anmelden über</string>
+    <string name="sign_in_proxy_basic">Proxy (Basic)</string>
+    <string name="sign_in_frigate_info">Die eigene Anmeldung von Frigate</string>
+    <string name="sign_in_proxy_basic_info">Wird mit jeder Anfrage gesendet, für einen Proxy wie Authentik</string>
     <string name="optional">Optional</string>
     <string name="remote_address">Externe Adresse</string>
     <string name="remote_address_subtitle">Ausweichadresse, wenn du nicht im WLAN zu Hause bist</string>
