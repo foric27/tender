@@ -194,6 +194,7 @@
 				hu,
 				en,
 				nl,
+				ru,
 				Base,
 			);
 			mainGroup = A10000000000000000000003;

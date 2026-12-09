@@ -26,6 +26,12 @@
             "state": "translated",
             "value": "Tender"
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tender"
+          }
         }
       }
     },
@@ -52,6 +58,12 @@
           }
         },
         "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tender"
+          }
+        },
+        "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Tender"
@@ -84,6 +96,12 @@
             "state": "translated",
             "value": "Tender zoekt Frigate NVR-servers op je lokale netwerk en maakt er verbinding mee."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tender ищет серверы Frigate NVR в вашей локальной сети и подключается к ним."
+          }
         }
       }
     },
@@ -112,6 +130,12 @@
             "state": "translated",
             "value": "Praat via camera's met een speaker."
           }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говорите через камеры с динамиком."
+          }
         }
       }
     },
@@ -139,6 +163,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bewaar momentopnames en videoclips van je camera's in je fotobibliotheek."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраняйте снимки и видеоклипы с камер в медиатеку."
           }
         }
       }

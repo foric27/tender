@@ -20,6 +20,7 @@
     <string name="error_not_frigate">Этот адрес не ответил как сервер Frigate.</string>
     <string name="error_proxy_refused">Прокси перед Frigate отклонил подключение. Если он требует клиентский сертификат, добавьте его.</string>
     <string name="error_access_login">Cloudflare Access требует здесь входа, который приложение выполнить не может. Измените сервер и добавьте сервисный токен в разделе «Заголовки».</string>
+    <string name="error_proxy_basic">Прокси перед Frigate запрашивает имя пользователя и пароль. Измените сервер и выберите «Прокси (Basic)» в пункте «Вход через».</string>
     <string name="client_certificate">Клиентский сертификат</string>
     <string name="client_certificate_subtitle">Для прокси, который его требует</string>
     <string name="headers">Заголовки</string>

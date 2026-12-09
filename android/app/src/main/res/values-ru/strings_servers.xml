@@ -26,6 +26,10 @@
     <string name="server_url">URL сервера</string>
     <string name="username">Имя пользователя</string>
     <string name="password">Пароль</string>
+    <string name="sign_in_with">Вход через</string>
+    <string name="sign_in_proxy_basic">Прокси (Basic)</string>
+    <string name="sign_in_frigate_info">Собственный вход Frigate</string>
+    <string name="sign_in_proxy_basic_info">Отправляется с каждым запросом, для прокси вроде Authentik</string>
     <string name="optional">Необязательно</string>
     <string name="remote_address">Удалённый адрес</string>
     <string name="remote_address_subtitle">Запасной вариант вне домашней сети Wi-Fi</string>
