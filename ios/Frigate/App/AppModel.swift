@@ -411,11 +411,11 @@ final class ServerConnection: Identifiable {
         config = a.config
         configLoaded = Date()
         async let streams = try? a.client.go2rtcStreams()
-        async let profileRole = a.client.role()
-        async let profileCameras = a.client.allowedCameras()
+        async let profileReq = a.client.profile()
         go2rtcStreams = await streams
-        role = await profileRole
-        allowedCameras = await profileCameras
+        let profile = await profileReq
+        role = profile?.role
+        allowedCameras = profile?.allowedCameras
         status = .online
         lastSeen = Date()
         await refresh()

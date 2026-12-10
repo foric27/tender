@@ -369,8 +369,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         applyConfig(a.config)
         configLoaded = System.currentTimeMillis()
         go2rtcStreams = runCatching { a.client.go2rtcStreams() }.getOrNull()
-        role = a.client.role()
-        allowedCameras = a.client.allowedCameras()
+        val profile = a.client.profile()
+        role = profile?.role
+        allowedCameras = profile?.allowedCameras
         checkReviewDescriptions(a.client)
         status = ConnectionStatus.Online
         lastSeen = Date()

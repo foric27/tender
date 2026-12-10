@@ -409,12 +409,12 @@ final class FrigateClient: @unchecked Sendable {
         return obj["role"] as? String
     }
 
-    /// The cameras the signed-in user may see (Frigate 0.16 and later); nil when the server does not say.
-    func allowedCameras() async -> Set<String>? {
+    /// The signed-in user's role and, from Frigate 0.16, the cameras they may see; one request for
+    /// both. Each part is nil when the server does not say; the whole is nil when the request fails.
+    func profile() async -> (role: String?, allowedCameras: Set<String>?)? {
         guard let data = try? await data("api/profile"),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = obj["allowed_cameras"] as? [String] else { return nil }
-        return Set(list)
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (obj["role"] as? String, (obj["allowed_cameras"] as? [String]).map { Set($0) })
     }
 
     /// Changes Frigate's config file as its own settings pages do (PUT /api/config/set): `data`

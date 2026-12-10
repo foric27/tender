@@ -54,6 +54,9 @@ enum class SearchSource(val raw: String) { Thumbnail("thumbnail"), Description("
 
 data class ExportItem(val camera: String, val start: Double, val end: Double, val name: String)
 
+/** What `api/profile` says about the signed-in user; each part is null when the server does not say. */
+data class ProfileInfo(val role: String?, val allowedCameras: Set<String>?)
+
 /** Thin client for the Frigate HTTP API of one server, as `FrigateClient.swift`. */
 /** `base`: a client of its own (the connect screen's test), else the app's shared one. */
 class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null) {
@@ -306,9 +309,10 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
     /** The signed-in user's role; nil when Frigate runs without authentication. */
     suspend fun role(): String? = runCatching { json("api/profile")["role"].str() }.getOrNull()
 
-    /** The cameras the signed-in user may see (Frigate 0.16 and later); null when the server does not say. */
-    suspend fun allowedCameras(): Set<String>? = runCatching {
-        json("api/profile")["allowed_cameras"].strings()?.toSet()
+    /** The signed-in user's role and, from Frigate 0.16, the cameras they may see; one request for both. */
+    suspend fun profile(): ProfileInfo? = runCatching {
+        val profile = json("api/profile")
+        ProfileInfo(profile["role"].str(), profile["allowed_cameras"].strings()?.toSet())
     }.getOrNull()
 
     /** Changes Frigate's config as its own settings pages do (PUT /api/config/set). Admin only. */
