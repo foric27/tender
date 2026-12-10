@@ -91,6 +91,8 @@ class LivePlayerState(stream: String = "", preferred: LiveMode = LiveMode.Auto, 
     var nativeFailed by mutableStateOf(false)
     /** Opened from a tile that plays another stream of this camera: shown until this stream has a frame. */
     var bridgeStream by mutableStateOf<String?>(null)
+    /** WebRTC did not start in the camera view; the native MSE player takes over. */
+    var webrtcFailed by mutableStateOf(false)
 
     internal var web: WebView? = null
 
@@ -132,16 +134,19 @@ object MseFallback {
 }
 
 /**
- * Live video of a camera, as in the iOS app: the native player (go2rtc's MSE stream played by
- * ExoPlayer) first, and the web player (WebRTC, then MJPEG snapshots) when that fails or a mode
- * needs it: talking (WebRTC), or WebRTC or MJPEG picked by hand.
+ * Live video of a camera: in a camera's own view on Automatic, WebRTC (in the web player) first,
+ * then the native player (go2rtc's MSE stream played by ExoPlayer). Elsewhere the native player
+ * first, and the web player (WebRTC, then MJPEG snapshots) when that fails or a mode needs it:
+ * talking (WebRTC), or WebRTC or MJPEG picked by hand.
  */
 @Composable
 fun LivePlayerView(client: FrigateClient, camera: String, state: LivePlayerState, modifier: Modifier = Modifier, fill: Boolean = false) {
     val stream = state.stream.ifEmpty { camera }
     // A new stream, a retry or coming back on screen gets another native attempt.
-    LaunchedEffect(stream, state.reloadToken, state.suspended) { if (!state.suspended) state.nativeFailed = false }
-    val native = !state.suspended && !state.talking && !state.nativeFailed && !MseFallback.failed(client, stream) &&
+    LaunchedEffect(stream, state.reloadToken, state.suspended) { if (!state.suspended) { state.nativeFailed = false; state.webrtcFailed = false } }
+    // Only a camera's own view is on Automatic (a tile plays MSE, or the type picked for it).
+    val webrtcFirst = state.preferred == LiveMode.Auto && !state.webrtcFailed
+    val native = !state.suspended && !state.talking && !state.nativeFailed && !MseFallback.failed(client, stream) && !webrtcFirst &&
         (state.preferred == LiveMode.Auto || state.preferred == LiveMode.Mse)
     if (native) {
         key(stream, state.reloadToken) {
@@ -166,7 +171,7 @@ fun LivePlayerView(client: FrigateClient, camera: String, state: LivePlayerState
 @Composable
 private fun WebLivePlayerView(client: FrigateClient, camera: String, state: LivePlayerState, modifier: Modifier = Modifier, fill: Boolean = false) {
     val bridge = remember(client, camera, state) { PlayerBridge(client, camera, state) }
-    val key = "${state.stream}|${state.preferred}|${state.reloadToken}|${state.suspended}|${state.talking}|$fill|${state.nativeFailed}"
+    val key = "${state.stream}|${state.preferred}|${state.reloadToken}|${state.suspended}|${state.talking}|$fill|${state.nativeFailed}|${state.webrtcFailed}"
     DisposableEffect(bridge) {
         onDispose { bridge.dispose() }
     }
@@ -256,6 +261,8 @@ private class PlayerBridge(val client: FrigateClient, val camera: String, val st
             LiveMode.WebRtc -> listOf("webrtc", "mjpeg")
             LiveMode.Mjpeg -> listOf("mjpeg")
         }
+        // WebRTC first on Automatic: when it does not start the page reports it and the native player takes over.
+        if (state.preferred == LiveMode.Auto && !state.webrtcFailed) modes = listOf("webrtc")
         // MSE does not play this stream here: WebRTC instead, as Frigate's player switches.
         if (MseFallback.failed(client, stream)) modes = modes.map { if (it == "mse") "webrtc" else it }.distinct()
         // A tile plays one way only: the picture underneath stays when it fails.
@@ -294,6 +301,7 @@ private class PlayerBridge(val client: FrigateClient, val camera: String, val st
             o["signal"].obj()?.let { sendSignal(it.toString()); return@post }
             o["micError"].str()?.let { state.micError = it }
             o["status"].str()?.let { state.status = it }
+            if (o["exhausted"].bool() == true) state.webrtcFailed = true
             o["mode"].str()?.let { state.activeMode = it }
             o["playing"].bool()?.let { state.playing = it }
             o["audio"].bool()?.let { state.hasAudio = it }
