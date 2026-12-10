@@ -165,21 +165,15 @@ async function startWebRTC(){
     video.srcObject = stream;
     video.play().catch(()=>{});
   };
-  const send = (o) => {
-    if (P.talk) post({signal: o});
-    else if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
-  };
+  // The handshake goes through the app, which holds the server's login; the page cannot send it.
+  const send = (o) => post({signal: o});
   pc.onicecandidate = (e) => send({type: 'webrtc/candidate', value: e.candidate ? e.candidate.candidate : ''});
   const offer = async () => {
     const o = await pc.createOffer();
     await pc.setLocalDescription(o);
     send({type: 'webrtc/offer', value: o.sdp});
   };
-  if (P.talk) { offer(); return; }
-  ws = new WebSocket(P.webrtc);
-  ws.onopen = offer;
-  ws.onmessage = (ev) => onSignal(JSON.parse(ev.data));
-  ws.onerror = () => next('websocket error');
+  offer();
 }
 
 // Last resort: refresh a still image every second. A failed request keeps the previous
