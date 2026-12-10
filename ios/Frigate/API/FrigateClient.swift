@@ -409,6 +409,14 @@ final class FrigateClient: @unchecked Sendable {
         return obj["role"] as? String
     }
 
+    /// The cameras the signed-in user may see (Frigate 0.16 and later); nil when the server does not say.
+    func allowedCameras() async -> Set<String>? {
+        guard let data = try? await data("api/profile"),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["allowed_cameras"] as? [String] else { return nil }
+        return Set(list)
+    }
+
     /// Changes Frigate's config file as its own settings pages do (PUT /api/config/set): `data`
     /// holds only the changed keys, nested from the root. With an `updateTopic` the change
     /// applies at once; otherwise, with `requiresRestart`, after a restart. Admin only.

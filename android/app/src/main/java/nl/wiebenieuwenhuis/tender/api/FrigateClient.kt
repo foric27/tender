@@ -306,6 +306,11 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
     /** The signed-in user's role; nil when Frigate runs without authentication. */
     suspend fun role(): String? = runCatching { json("api/profile")["role"].str() }.getOrNull()
 
+    /** The cameras the signed-in user may see (Frigate 0.16 and later); null when the server does not say. */
+    suspend fun allowedCameras(): Set<String>? = runCatching {
+        json("api/profile")["allowed_cameras"].strings()?.toSet()
+    }.getOrNull()
+
     /** Changes Frigate's config as its own settings pages do (PUT /api/config/set). Admin only. */
     suspend fun setConfig(data: Map<String, Any?>, requiresRestart: Boolean, updateTopic: String?) {
         val body = mutableMapOf<String, Any?>("requires_restart" to if (requiresRestart) 1 else 0, "config_data" to data)
