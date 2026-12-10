@@ -46,7 +46,7 @@ function next(reason){
   cleanupTransport();
   idx++;
   const mode = P.modes[idx];
-  if (!mode) { post({status: 'Stream unavailable' + (reason ? ': ' + reason : ''), playing:false, exhausted:true}); return; }
+  if (!mode) { post({status: 'Stream unavailable' + (reason ? ': ' + reason : ''), playing:false}); return; }
   post({status: 'Connecting', mode: mode});
   // Give each transport a few seconds to produce frames.
   timer = setTimeout(() => { if (!playingNow) next(mode + ' timed out'); }, mode === 'mse' ? 10000 : mode === 'webrtc' ? WEBRTC_WAIT : 8000);
