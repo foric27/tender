@@ -101,6 +101,8 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         private set
     /** The signed-in user's role; null when Frigate runs without authentication (everyone is admin). */
     var role by mutableStateOf<String?>(null)
+    /** Cameras the signed-in user may see; null when unrestricted or unknown. Frigate's /api/config lists every camera. */
+    var allowedCameras by mutableStateOf<Set<String>?>(null)
     /** go2rtc stream names; null until loaded. */
     var go2rtcStreams by mutableStateOf<Set<String>?>(null)
     var stats by mutableStateOf<FrigateStats?>(null)
@@ -135,7 +137,12 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
 
     val isOnline: Boolean get() = status == ConnectionStatus.Online
     val isAdmin: Boolean get() = role == null || role == "admin"
-    val cameras: List<CameraConfig> get() = config?.orderedCameras ?: emptyList()
+    val cameras: List<CameraConfig> get() {
+        val all = config?.orderedCameras ?: return emptyList()
+        val allowed = allowedCameras
+        // admin and viewer see every camera; any other role is limited to its own list.
+        return if (allowed == null || role == null || role == "admin" || role == "viewer") all else all.filter { it.name in allowed }
+    }
 
     fun camera(name: String): CameraConfig? = config?.cameras?.get(name)
 
@@ -362,7 +369,9 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
         applyConfig(a.config)
         configLoaded = System.currentTimeMillis()
         go2rtcStreams = runCatching { a.client.go2rtcStreams() }.getOrNull()
-        role = a.client.role()
+        val profile = a.client.profile()
+        role = profile?.role
+        allowedCameras = profile?.allowedCameras
         checkReviewDescriptions(a.client)
         status = ConnectionStatus.Online
         lastSeen = Date()

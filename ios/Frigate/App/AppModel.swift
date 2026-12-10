@@ -50,6 +50,8 @@ final class ServerConnection: Identifiable {
     var version: String?
     /// The signed-in user's role; nil when Frigate runs without authentication.
     var role: String?
+    /// Cameras the signed-in user may see; nil when unrestricted or unknown. Frigate's /api/config lists every camera.
+    var allowedCameras: Set<String>?
     /// As Frigate's web UI: without authentication everyone is an admin. Viewers watch and
     /// mark reviewed, but switch, delete and change nothing.
     var isAdmin: Bool { (role ?? "admin") == "admin" }
@@ -117,7 +119,12 @@ final class ServerConnection: Identifiable {
     }
 
     var isOnline: Bool { status == .online }
-    var cameras: [CameraConfig] { config?.orderedCameras ?? [] }
+    var cameras: [CameraConfig] {
+        let all = config?.orderedCameras ?? []
+        // Admins and viewers see every camera; any other role is limited to its own list.
+        guard let allowed = allowedCameras, let role = role, role != "admin", role != "viewer" else { return all }
+        return all.filter { allowed.contains($0.name) }
+    }
 
     /// A camera's key in a camera filter that spans servers, "server/camera": two servers can each
     /// have a camera of the same name.
@@ -404,9 +411,11 @@ final class ServerConnection: Identifiable {
         config = a.config
         configLoaded = Date()
         async let streams = try? a.client.go2rtcStreams()
-        async let profileRole = a.client.role()
+        async let profileReq = a.client.profile()
         go2rtcStreams = await streams
-        role = await profileRole
+        let profile = await profileReq
+        role = profile?.role
+        allowedCameras = profile?.allowedCameras
         status = .online
         lastSeen = Date()
         await refresh()
