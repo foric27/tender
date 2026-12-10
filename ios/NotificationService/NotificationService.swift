@@ -16,6 +16,12 @@ final class NotificationService: UNNotificationServiceExtension {
         self.contentHandler = contentHandler
         let content = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         self.content = content
+        // The sound chosen in the app's push settings; an update of the same review stays quiet.
+        content.sound = switch PushShared.sound {
+        case .standard: .default
+        case .none: nil
+        case let sound: sound.file.map { UNNotificationSound(named: UNNotificationSoundName($0)) }
+        }
         let info = request.content.userInfo
         let subs = PushShared.load()
         guard let id = info["s"] as? String, let encoded = info["p"] as? String, let body = Data(base64Encoded: encoded),

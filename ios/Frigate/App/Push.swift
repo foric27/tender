@@ -1,3 +1,4 @@
+import AudioToolbox
 import CryptoKit
 import SwiftUI
 import UIKit
@@ -437,6 +438,7 @@ struct PushSettingsView: View {
     @State private var askEmail = false
     @State private var askEnable = false
     @State private var email = ""
+    @State private var sound = PushShared.sound
     private var push: PushManager { .shared }
 
     var body: some View {
@@ -445,6 +447,8 @@ struct PushSettingsView: View {
                 ScreenTitle(text: L("Push notifications"), showsBack: true).padding(.top, 8)
                 Text("Frigate sends its notifications through the relay to Apple, encrypted for this device.")
                     .font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
+
+                soundRow.padding(.top, 10)
 
                 SectionLabel(text: L("Servers")).padding(.top, 10)
                 ForEach(model.orderedConnections) { conn in
@@ -479,6 +483,38 @@ struct PushSettingsView: View {
         } message: {
             Text("Notifications are off in Frigate. Tender turns them on for all cameras; you can turn them off per camera in the server's settings.")
         }
+    }
+
+    /// The sound of every notification on this device; choosing one plays it.
+    private var soundRow: some View {
+        HStack(spacing: 10) {
+            Text("Sound").font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Menu {
+                ForEach(PushShared.Sound.allCases, id: \.self) { choice in
+                    Button {
+                        sound = choice
+                        PushShared.sound = choice
+                        SoundPreview.play(choice)
+                    } label: {
+                        if choice == sound { Label(choice.title, systemImage: "checkmark") } else { Text(choice.title) }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(sound.title).font(.system(size: 15, weight: .medium))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(Theme.accent)
+                .fixedSize()
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .card()
     }
 
     private var emailMessage: String {
@@ -538,5 +574,42 @@ struct PushSettingsView: View {
             }
         }
         .padding(14).card()
+    }
+}
+
+extension PushShared.Sound {
+    var title: String {
+        switch self {
+        case .standard: L("Default")
+        case .soft: L("Soft")
+        case .chime: L("Chime")
+        case .doorbell: L("Doorbell")
+        case .ping: L("Ping")
+        case .pulse: L("Pulse")
+        case .siren: L("Siren")
+        case .none: L("No sound")
+        }
+    }
+}
+
+/// Plays a notification sound once, as a system sound: it leaves the audio session and any
+/// music alone, and keeps to the silent switch like a notification.
+@MainActor
+enum SoundPreview {
+    private static var ids: [String: SystemSoundID] = [:]
+
+    static func play(_ sound: PushShared.Sound) {
+        switch sound {
+        case .none: return
+        case .standard: AudioServicesPlaySystemSound(1007)
+        default:
+            guard let file = sound.file, let url = Bundle.main.url(forResource: file, withExtension: nil) else { return }
+            var id = ids[file] ?? 0
+            if id == 0 {
+                AudioServicesCreateSystemSoundID(url as CFURL, &id)
+                ids[file] = id
+            }
+            AudioServicesPlaySystemSound(id)
+        }
     }
 }

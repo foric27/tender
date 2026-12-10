@@ -6,6 +6,15 @@
     <string name="push_intro">Frigate отправляет свои уведомления через ретранслятор Tender в Google, зашифровав их для этого устройства.</string>
     <string name="push_unavailable">Пуш-уведомления недоступны в этой версии приложения.</string>
     <string name="push_servers">Серверы</string>
+    <string name="push_sound">Звук</string>
+    <string name="sound_default">По умолчанию</string>
+    <string name="sound_soft">Мягкий</string>
+    <string name="sound_chime">Колокольчик</string>
+    <string name="sound_doorbell">Дверной звонок</string>
+    <string name="sound_ping">Пинг</string>
+    <string name="sound_pulse">Пульс</string>
+    <string name="sound_siren">Сирена</string>
+    <string name="sound_none">Без звука</string>
     <string name="push_server_offline">Сервер не в сети.</string>
     <string name="push_denied">Уведомления для Tender выключены в системных настройках.</string>
     <string name="push_no_token">Google не выдал этому устройству пуш-адрес. Для пуш-уведомлений нужны сервисы Google Play.</string>
