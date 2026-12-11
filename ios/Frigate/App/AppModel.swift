@@ -727,6 +727,22 @@ final class AppModel {
     func setTileSize(_ size: TileSize?, server: UUID, group: String?, camera: String) {
         tileSizes["\(server.uuidString)|\(group ?? "")|\(camera)"] = size?.rawValue
     }
+    /// Live tiles that play with sound, as on Frigate's dashboard (its tile menu and "Unmute
+    /// all cameras"): per camera, kept on this device. All tiles are muted by default.
+    var tileSound: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "tileSound") ?? []) {
+        didSet { UserDefaults.standard.set(Array(tileSound).sorted(), forKey: "tileSound") }
+    }
+    func hasTileSound(server: UUID, camera: String) -> Bool {
+        tileSound.contains("\(server.uuidString)|\(camera)")
+    }
+    func setTileSound(_ on: Bool, server: UUID, cameras: [String]) {
+        var sound = tileSound
+        for camera in cameras {
+            let key = "\(server.uuidString)|\(camera)"
+            if on { sound.insert(key) } else { sound.remove(key) }
+        }
+        tileSound = sound
+    }
     /// What the app draws over live video: on the tiles object icons, the motion dot and
     /// switched-off icons; in a camera's live view the clock, recording status, switched-off chips
     /// and object icons. On by default.

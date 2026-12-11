@@ -337,7 +337,31 @@ struct LiveView: View {
             Label("Playback", systemImage: "clock.arrow.circlepath")
         }
         tileSizeMenu(conn, cam)
+        tileSoundMenu(conn, cam)
         CameraSwitches(conn: conn, camera: cam)
+    }
+
+    /// Like the tile menu on Frigate's dashboard: this camera's sound, and all cameras shown.
+    @ViewBuilder
+    private func tileSoundMenu(_ conn: ServerConnection, _ cam: CameraConfig) -> some View {
+        let server = conn.server.id
+        let sound = model.hasTileSound(server: server, camera: cam.name)
+        Button { model.setTileSound(!sound, server: server, cameras: [cam.name]) } label: {
+            Label(sound ? "Mute" : "Unmute", systemImage: sound ? "speaker.slash" : "speaker.wave.2")
+        }
+        let shown = cameras(for: conn).map(\.name)
+        if shown.count > 1 {
+            if shown.contains(where: { !model.hasTileSound(server: server, camera: $0) }) {
+                Button { model.setTileSound(true, server: server, cameras: shown) } label: {
+                    Label("Unmute all cameras", systemImage: "speaker.wave.2")
+                }
+            }
+            if shown.contains(where: { model.hasTileSound(server: server, camera: $0) }) {
+                Button { model.setTileSound(false, server: server, cameras: shown) } label: {
+                    Label("Mute all cameras", systemImage: "speaker.slash")
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -521,6 +545,19 @@ struct CameraTile: View {
             .overlay(alignment: .topTrailing) {
                 if model.liveLabels && activity?.motion == true { MotionDot().padding(8) }
             }
+            .overlay(alignment: .bottomLeading) {
+                // Sound on for this tile (its menu): shown whenever it is, so a sound is never a mystery.
+                if online && model.hasTileSound(server: conn.id, camera: camera.name) {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(5)
+                        .background(.black.opacity(0.55), in: Circle())
+                        .onPicture()
+                        .padding(7)
+                        .accessibilityLabel("Sound on")
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if model.liveLabels && (detectOff || recordOff) {
                     HStack(spacing: 4) {
@@ -586,9 +623,11 @@ struct CameraTile: View {
     }
 }
 
-/// Muted live video of a camera for the overview grid (the stream `CameraTile` picks).
-/// The snapshot underneath stays visible until the video plays.
+/// Live video of a camera for the overview grid (the stream `CameraTile` picks), muted unless
+/// its sound was turned on in the tile menu. The snapshot underneath stays visible until the
+/// video plays.
 struct TileLivePlayer: View {
+    @Environment(AppModel.self) private var model
     let client: FrigateClient
     let server: UUID
     let camera: CameraConfig
@@ -613,6 +652,8 @@ struct TileLivePlayer: View {
         _state = State(initialValue: state)
     }
 
+    private var sound: Bool { model.hasTileSound(server: server, camera: camera.name) }
+
     /// MSE, unless another type was picked for the camera in its live view (an H.265 stream
     /// that only plays over WebRTC, say).
     private static func mode(server: UUID, camera: String) -> LivePlayerState.Mode {
@@ -630,10 +671,12 @@ struct TileLivePlayer: View {
                 state.stream = stream
                 state.preferred = Self.mode(server: server, camera: camera.name)
                 state.suspended = !AppVisibility.shared.isVisible
+                state.setMuted(!sound)
             }
             // The stream's connection is shared (LiveConnection): a camera opened from this tile
-            // keeps it, so the tile can stop at once.
-            .onDisappear { visible = false; state.suspended = true }
+            // keeps it, so the tile can stop at once. Its sound stops with it.
+            .onDisappear { visible = false; state.suspended = true; state.setMuted(true) }
+            .onChange(of: sound) { _, on in if visible { state.setMuted(!on) } }
             // Also on the Mac while another app is in front, as long as the window can be seen
             // (a second screen, windows side by side).
             .onChange(of: AppVisibility.shared.isVisible) { _, seen in if visible { state.suspended = !seen } }

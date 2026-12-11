@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
@@ -282,6 +284,7 @@ fun LiveScreen() {
                             }
                             // A size chosen in the tile menu, else the camera's shape with whole picture on, else one cell.
                             val sizeGroup = group.takeIf { canSizeTiles }
+                            val shown = cams.map { it.name }
                             val spans = cams.map { cam ->
                                 (if (canSizeTiles) AppModel.tileSize(conn.id, sizeGroup, cam.name)?.span else null)
                                     ?: if (AppModel.tileWholePicture) cam.tileSpan else TileSpan()
@@ -294,13 +297,13 @@ fun LiveScreen() {
                                     item(span = { GridItemSpan(maxLineSpan) }, key = "b-${conn.id}|${cams[band.first()].name}") {
                                         TileBand(columns, 10.dp, 12.dp, band.map { cells[it].copy(row = cells[it].row - top) }) {
                                             for (i in band) TileWithMenu(conn, cams[i], wholePicture = false, fill = true,
-                                                sizeGroup = if (canSizeTiles) sizeGroup ?: "" else null)
+                                                sizeGroup = if (canSizeTiles) sizeGroup ?: "" else null, shown = shown)
                                         }
                                     }
                                 }
                             } else {
                                 items(cams, key = { "${conn.id}|${it.name}" }) { cam ->
-                                    TileWithMenu(conn, cam, wholePicture = large && !wide, sizeGroup = if (canSizeTiles) sizeGroup ?: "" else null)
+                                    TileWithMenu(conn, cam, wholePicture = large && !wide, sizeGroup = if (canSizeTiles) sizeGroup ?: "" else null, shown = shown)
                                 }
                             }
                         }
@@ -367,7 +370,8 @@ private fun GroupChip(name: String, selected: Boolean, busy: Boolean, icon: Stri
 /** A tile that opens the camera; a long press offers live, playback, the tile's size and Frigate's switches.
  *  `sizeGroup`: the camera group its size is kept for ("" for all cameras), null where sizes do not apply. */
 @Composable
-private fun TileWithMenu(conn: ServerConnection, cam: CameraConfig, wholePicture: Boolean, fill: Boolean = false, sizeGroup: String? = null) {
+private fun TileWithMenu(conn: ServerConnection, cam: CameraConfig, wholePicture: Boolean, fill: Boolean = false, sizeGroup: String? = null,
+                         shown: List<String> = emptyList()) {
     val nav = LocalNav.current
     var menu by remember { mutableStateOf(false) }
     // The menu shows the sizes instead of its items, as a submenu.
@@ -397,6 +401,21 @@ private fun TileWithMenu(conn: ServerConnection, cam: CameraConfig, wholePicture
                 if (sizeGroup != null) DropdownMenuItem(text = { Text(stringResource(R.string.tile_size)) },
                     trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                     onClick = { sizing = true })
+                // Like the tile menu on Frigate's dashboard: this camera's sound, and all cameras shown.
+                val sound = AppModel.hasTileSound(conn.id, cam.name)
+                DropdownMenuItem(text = { Text(stringResource(if (sound) R.string.tile_mute else R.string.tile_unmute)) },
+                    leadingIcon = { Icon(if (sound) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null) },
+                    onClick = { menu = false; AppModel.setTileSound(!sound, conn.id, listOf(cam.name)) })
+                if (shown.size > 1) {
+                    if (shown.any { !AppModel.hasTileSound(conn.id, it) }) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.unmute_all_cameras)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
+                        onClick = { menu = false; AppModel.setTileSound(true, conn.id, shown) })
+                    if (shown.any { AppModel.hasTileSound(conn.id, it) }) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.mute_all_cameras)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.VolumeOff, null) },
+                        onClick = { menu = false; AppModel.setTileSound(false, conn.id, shown) })
+                }
                 CameraSwitchItems(conn, cam) { menu = false }
             }
         }

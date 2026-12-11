@@ -113,4 +113,9 @@
     <string name="tile_size_wide">Широкий</string>
     <string name="tile_size_tall">Высокий</string>
     <string name="tile_size_large">Крупный</string>
+    <string name="tile_unmute">Со звуком</string>
+    <string name="tile_mute">Без звука</string>
+    <string name="unmute_all_cameras">Включить звук на всех камерах</string>
+    <string name="mute_all_cameras">Отключить звук на всех камерах</string>
+    <string name="sound_on">Звук включён</string>
 </resources>
