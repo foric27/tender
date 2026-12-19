@@ -100,6 +100,12 @@ struct CameraView: View {
     /// iPad full screen and the Mac: video and today's events side by side.
     private var isWide: Bool { horizontalSizeClass == .regular }
 
+    /// Leaving the app takes the playing video into picture in picture (the setting in Live settings).
+    private var pipOnLeaving: Bool {
+        player.pipPossible && !ProcessInfo.processInfo.isMacCatalystApp
+            && UserDefaults.standard.bool(forKey: AppModel.autoPiPKey)
+    }
+
     var body: some View {
         Group {
             if isLandscape, let conn, let client = conn.client, let camera {
@@ -197,11 +203,28 @@ struct CameraView: View {
             // Stop when it cannot be seen (in the background; on the Mac also a covered or
             // minimised window), start fresh when it can; picture in picture keeps it running.
             guard !player.pipActive else { return }
+            // Leaving the app with "Picture in picture on leaving the app" on: the system takes the
+            // video into its window only as the app goes, after this. Stopping the stream now would
+            // leave it nothing to show, so that waits for the background (below).
+            if !visible && pipOnLeaving { return }
             player.suspended = !visible || !cameraOn
         }
         .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
             // A manual recording ends with the app; picture in picture keeps it going.
-            if phase == .background && !player.pipActive { stopManualRecording() }
+            Task {
+                // Picture in picture says it started a moment after the app went.
+                if pipOnLeaving { try? await Task.sleep(for: .seconds(1)) }
+                guard !player.pipActive, !AppVisibility.shared.isVisible else { return }
+                stopManualRecording()
+                player.suspended = true
+            }
+        }
+        // The picture-in-picture window closed while the app is away: nobody sees the video now.
+        .onChange(of: player.pipActive) { _, active in
+            guard !active, !AppVisibility.shared.isVisible else { return }
+            stopManualRecording()
+            player.suspended = true
         }
         .onAppear {
             depthOnAppear = navigationDepth
