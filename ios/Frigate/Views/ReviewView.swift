@@ -618,7 +618,7 @@ struct ReviewRow: View {
         let zones = (item.data.zones ?? []).map(FrigateFormat.prettyName)
         if !zones.isEmpty { parts.append(zones.joined(separator: ", ").lowercased()) }
         let subs = item.data.subLabels ?? []
-        if !subs.isEmpty { parts.append(subs.joined(separator: ", ")) }
+        if !subs.isEmpty { parts.append(subs.map(FrigateNames.subLabel).joined(separator: ", ")) }
         return parts.joined(separator: " · ")
     }
 }

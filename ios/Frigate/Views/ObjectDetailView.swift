@@ -94,7 +94,7 @@ struct ObjectDetailView: View {
             HStack(spacing: 6) {
                 LabelTag(label: event.label)
                 if let sub = event.subLabel?.name, !sub.isEmpty {
-                    Text(sub).font(.system(size: 11, weight: .bold))
+                    Text(FrigateNames.subLabel(sub)).font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(Theme.control, in: RoundedRectangle(cornerRadius: 5))
                 }
@@ -384,7 +384,7 @@ struct SnapshotViewer: View {
             HStack(spacing: 8) {
                 LabelTag(label: event.label, size: 13)
                 if let sub = event.subLabel?.name, !sub.isEmpty {
-                    Text(sub).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text(FrigateNames.subLabel(sub)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.text)
                 }
             }
             .padding(.horizontal, 16)

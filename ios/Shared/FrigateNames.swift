@@ -15,4 +15,10 @@ enum FrigateNames {
         let name = Bundle.main.localizedString(forKey: raw, value: pretty, table: "Labels")
         return name.prefix(1).uppercased() + name.dropFirst()
     }
+
+    /// Frigate sub label in the user's language (table Labels.xcstrings); the raw value when unknown.
+    /// No prettifying and no capitalisation: sub labels without a known translation are returned as sent.
+    static func subLabel(_ raw: String) -> String {
+        Bundle.main.localizedString(forKey: raw, value: raw, table: "Labels")
+    }
 }

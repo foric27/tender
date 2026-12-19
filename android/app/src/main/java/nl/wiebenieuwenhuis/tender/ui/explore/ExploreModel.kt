@@ -335,7 +335,7 @@ class ExploreViewModel : ViewModel() {
     fun labelOptions(): List<String> =
         (knownLabels + rows.map { it.label } + filter.labels).distinct().sortedBy { Format.labelName(it).lowercase() }
 
-    fun subLabelOptions(): List<String> = (knownSubLabels + filter.subLabels).distinct().sorted()
+    fun subLabelOptions(): List<String> = (knownSubLabels + filter.subLabels).distinct().sortedBy { Format.subLabelName(it).lowercase() }
 
     fun zoneOptions(): List<String> {
         val zones = mutableSetOf<String>()

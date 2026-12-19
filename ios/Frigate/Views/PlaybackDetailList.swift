@@ -204,7 +204,7 @@ private struct PlaybackDetailCard: View, Equatable {
                                     .foregroundStyle(Theme.textSecondary)
                             }
                             if let name = o.subLabel?.name, !name.isEmpty {
-                                Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                                Text(FrigateNames.subLabel(name)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                             }
                         }
                         .padding(.bottom, 4)

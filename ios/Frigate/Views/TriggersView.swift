@@ -445,7 +445,7 @@ struct TriggerEditorView: View {
 
     private func objectTitle(_ e: FrigateEvent) -> String {
         let label = FrigateFormat.labelName(e.label).capitalizedFirst
-        return e.subLabel.map { "\(label) · \($0.name)" } ?? label
+        return e.subLabel.map { "\(label) · \(FrigateNames.subLabel($0.name))" } ?? label
     }
 
     private func filtered(_ list: [FrigateEvent]) -> [FrigateEvent] {
@@ -454,6 +454,7 @@ struct TriggerEditorView: View {
         return list.filter {
             $0.label.lowercased().contains(q) || FrigateFormat.labelName($0.label).lowercased().contains(q)
                 || ($0.subLabel?.name.lowercased().contains(q) ?? false)
+                || ($0.subLabel.map { FrigateNames.subLabel($0.name).lowercased().contains(q) } ?? false)
         }
     }
 

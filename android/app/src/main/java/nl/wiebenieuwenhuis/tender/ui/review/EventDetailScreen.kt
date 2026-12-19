@@ -613,7 +613,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         val plates = infoEvents.mapNotNull { it.recognizedPlate }.distinct()
         val third = when {
             plates.isNotEmpty() -> stringResource(R.string.review_tile_plate) to plates.joinToString(", ")
-            subLabels.isNotEmpty() -> stringResource(R.string.review_tile_sub_label) to subLabels.joinToString(", ")
+            subLabels.isNotEmpty() -> stringResource(R.string.review_tile_sub_label) to subLabels.joinToString(", ") { Format.subLabelName(it) }
             else -> stringResource(R.string.review_tile_duration) to
                 (if (focus == null && item.duration > 3600) stringResource(R.string.more_than_hour) else Format.shortDuration(max(0.0, activityEnd - activityStart)))
         }

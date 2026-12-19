@@ -583,7 +583,7 @@ fun TriggerEditScreen(route: TriggerEditRoute) {
 private fun ThumbnailPicker(
     client: FrigateClient?, chosen: String, objects: List<FrigateEvent>?, search: String, onSearch: (String) -> Unit, onPick: (String) -> Unit,
 ) {
-    fun objectTitle(e: FrigateEvent) = Format.labelName(e.label).replaceFirstChar { it.uppercase() } + (e.subLabel?.let { " · $it" } ?: "")
+    fun objectTitle(e: FrigateEvent) = Format.labelName(e.label).replaceFirstChar { it.uppercase() } + (e.subLabel?.let { " · ${Format.subLabelName(it)}" } ?: "")
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (chosen.isNotEmpty() && client != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -606,7 +606,7 @@ private fun ThumbnailPicker(
             else -> {
                 val q = search.trim().lowercase()
                 val list = if (q.isEmpty()) objects else objects.filter {
-                    it.label.lowercase().contains(q) || Format.labelName(it.label).lowercase().contains(q) || it.subLabel?.lowercase()?.contains(q) == true
+                    it.label.lowercase().contains(q) || Format.labelName(it.label).lowercase().contains(q) || it.subLabel?.lowercase()?.contains(q) == true || it.subLabel?.let { s -> Format.subLabelName(s).lowercase().contains(q) } == true
                 }
                 if (list.isEmpty()) {
                     Text(stringResource(if (objects.isEmpty()) R.string.triggers_no_objects else R.string.triggers_nothing_found),

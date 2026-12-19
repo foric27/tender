@@ -243,7 +243,7 @@ private fun DetailCard(
                                     modifier = Modifier.padding(bottom = 4.dp)) {
                                     LabelTag(o.label, fontSize = 12)
                                     o.bestScore?.let { Text("${Math.round(it * 100)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = s.onSurfaceVariant) }
-                                    o.subLabel?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                    o.subLabel?.takeIf { it.isNotEmpty() }?.let { Text(Format.subLabelName(it), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                                 }
                                 for (e in data.entries(o)) {
                                     val lit = highlight?.let { data.entries[it] == e } ?: false

@@ -396,11 +396,11 @@ private fun FilterRow(vm: ExploreViewModel, canSearchText: Boolean) {
         val subOptions = vm.subLabelOptions()
         if (subOptions.isNotEmpty()) {
             MenuChip(
-                if (filter.subLabels.isEmpty()) stringResource(R.string.explore_sub_labels) else filter.subLabels.sorted().joinToString(", "),
+                if (filter.subLabels.isEmpty()) stringResource(R.string.explore_sub_labels) else filter.subLabels.sorted().joinToString(", ") { Format.subLabelName(it) },
                 active = filter.subLabels.isNotEmpty(),
             ) { close ->
                 OptionItem(stringResource(R.string.explore_all_sub_labels), vm.filter.subLabels.isEmpty()) { vm.filter = vm.filter.copy(subLabels = emptySet()); close() }
-                for (s in subOptions) OptionItem(s, s in vm.filter.subLabels) { vm.filter = vm.filter.copy(subLabels = vm.filter.subLabels.toggled(s)) }
+                for (s in subOptions) OptionItem(Format.subLabelName(s), s in vm.filter.subLabels) { vm.filter = vm.filter.copy(subLabels = vm.filter.subLabels.toggled(s)) }
             }
         }
         val today = startOfDay(System.currentTimeMillis())

@@ -111,7 +111,7 @@ fun TvExploreScreen(vm: ExploreViewModel) {
             val e = f.event
             val client = AppModel.connection(f.serverId)?.client
             val score = e.bestScore?.let { " · ${(it * 100).roundToInt()}%" } ?: ""
-            val extra = listOfNotNull(e.subLabel?.takeIf { it.isNotBlank() }, e.recognizedPlate, e.zones.takeIf { it.isNotEmpty() }?.joinToString(", ") { Format.prettyName(it) })
+            val extra = listOfNotNull(e.subLabel?.takeIf { it.isNotBlank() }?.let { Format.subLabelName(it) }, e.recognizedPlate, e.zones.takeIf { it.isNotEmpty() }?.joinToString(", ") { Format.prettyName(it) })
             TvHero(
                 imageUrl = client?.let { if (e.hasSnapshot == true) it.snapshotUrl(e, bbox = false) else it.thumbnailUrl(e) },
                 videoUrl = null,
@@ -240,7 +240,7 @@ private fun ColumnScope.TvExploreFilters(vm: ExploreViewModel, close: () -> Unit
 
     if (vm.knownSubLabels.isNotEmpty()) {
         TvPanelHeader(stringResource(R.string.explore_sub_labels))
-        for (s in vm.knownSubLabels) TvPanelRow(s, leading = { TvCheck(s in filter.subLabels, it) }) {
+        for (s in vm.knownSubLabels) TvPanelRow(Format.subLabelName(s), leading = { TvCheck(s in filter.subLabels, it) }) {
             vm.filter = vm.filter.copy(subLabels = vm.filter.subLabels.toggle(s))
         }
     }

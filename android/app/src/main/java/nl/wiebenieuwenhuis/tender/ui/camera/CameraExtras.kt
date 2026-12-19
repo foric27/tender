@@ -242,7 +242,7 @@ fun CameraDebugScreen(route: CameraDebugRoute) {
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(Format.labelName(o.label), fontWeight = FontWeight.SemiBold)
-                                o.subLabel?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                o.subLabel?.takeIf { it.isNotEmpty() }?.let { Text(Format.subLabelName(it), style = MaterialTheme.typography.bodySmall) }
                                 if (o.stationary) Text(stringResource(R.string.stationary), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

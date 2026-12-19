@@ -127,7 +127,7 @@ final class NotificationService: UNNotificationServiceExtension {
         var text = labels.map(FrigateNames.label).joined(separator: ", ")
         if text.isEmpty { text = (review["severity"] as? String) == "detection" ? String(localized: "Detection") : String(localized: "Alert") }
         let subLabels = unique(strings("sub_labels"))
-        if !subLabels.isEmpty { text += " (\(subLabels.joined(separator: ", ")))" }
+        if !subLabels.isEmpty { text += " (\(subLabels.map(FrigateNames.subLabel).joined(separator: ", ")))" }
         let zones = unique(strings("zones")).map { sub.zoneNames?[camera]?[$0] ?? FrigateNames.pretty($0) }
         if !zones.isEmpty { text += " · " + zones.joined(separator: ", ") }
         content.title = sub.cameraNames?[camera] ?? FrigateNames.pretty(camera)

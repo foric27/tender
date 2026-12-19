@@ -281,7 +281,7 @@ struct ExploreView: View {
     }
 
     private var subLabelOptions: [String] {
-        Set(knownSubLabels).union(filter.subLabels).sorted()
+        Set(knownSubLabels).union(filter.subLabels).sorted { FrigateNames.subLabel($0).lowercased() < FrigateNames.subLabel($1).lowercased() }
     }
 
     private var filters: some View {
@@ -388,10 +388,10 @@ struct ExploreView: View {
                     Menu {
                         option(L("All sub labels"), filter.subLabels.isEmpty) { filter.subLabels = [] }
                         ForEach(subLabelOptions, id: \.self) { s in
-                            option(s, filter.subLabels.contains(s)) { toggle(&filter.subLabels, s) }
+                            option(FrigateNames.subLabel(s), filter.subLabels.contains(s)) { toggle(&filter.subLabels, s) }
                         }
                     } label: {
-                        Chip(title: filter.subLabels.isEmpty ? L("Sub labels") : filter.subLabels.sorted().joined(separator: ", "),
+                        Chip(title: filter.subLabels.isEmpty ? L("Sub labels") : filter.subLabels.sorted().map(FrigateNames.subLabel).joined(separator: ", "),
                              outlined: !filter.subLabels.isEmpty, trailingChevron: true)
                     }
                 }

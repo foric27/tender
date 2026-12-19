@@ -143,7 +143,7 @@ struct CameraDebugView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(FrigateFormat.labelName(obj.label).capitalizedFirst).font(.system(size: 15, weight: .semibold))
                             if let sub = obj.subLabel, !sub.isEmpty {
-                                Text(sub).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+                                Text(FrigateNames.subLabel(sub)).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                             }
                             if obj.stationary {
                                 Text("Stationary").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)

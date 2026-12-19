@@ -30,6 +30,15 @@ object Format {
         return name.replaceFirstChar { it.uppercase() }
     }
 
+    /** A Frigate sub label in the user's language; raw unchanged when there is no translation. */
+    fun subLabelName(raw: String): String {
+        val ctx = TenderApplication.context
+        return subLabelResolve(raw) { name ->
+            val id = ctx.resources.getIdentifier(name, "string", ctx.packageName)
+            if (id != 0) ctx.getString(id) else null
+        }
+    }
+
     /** Each server's ui.time_format. "12hour" or "24hour" wins, as in Frigate's web app; "browser" means the device's. */
     val serverTimeFormats = mutableMapOf<String, String?>()
     var uses12Hour by mutableStateOf(false)
@@ -109,6 +118,15 @@ object Format {
 
     fun percent(v: Double): String = "${(v * 100).roundToInt()}%"
 }
+
+private val SUB_LABEL_NON_ALNUM = Regex("[^a-z0-9]+")
+
+/** Resource-name slug for a Frigate sub label: "Brewer's Blackbird" -> "label_brewer_s_blackbird". */
+fun subLabelSlug(raw: String): String =
+    "label_" + raw.lowercase(Locale.ROOT).replace(SUB_LABEL_NON_ALNUM, "_").trim('_')
+
+/** Translated sub label from `lookup`, or `raw` unchanged when lookup returns null. */
+fun subLabelResolve(raw: String, lookup: (String) -> String?): String = lookup(subLabelSlug(raw)) ?: raw
 
 fun Double.toDate(): Date = Date((this * 1000).toLong())
 fun nowSeconds(): Double = System.currentTimeMillis() / 1000.0

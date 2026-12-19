@@ -572,7 +572,7 @@ struct EventDetailView: View {
             }
             if !subLabels.isEmpty {
                 var seen = Set<String>()
-                return (L("SUB LABEL"), subLabels.filter { seen.insert($0).inserted }.joined(separator: ", "))
+                return (L("SUB LABEL"), subLabels.filter { seen.insert($0).inserted }.map(FrigateNames.subLabel).joined(separator: ", "))
             }
             return (L("DURATION"), focus == nil && item.duration > 3600 ? L("> 1 h") : FrigateFormat.shortDuration(trackedDuration))
         }()

@@ -149,7 +149,7 @@ fun ReviewRow(
         add(Format.time(item.startTime))
         val zones = item.zones.map { Format.prettyName(it) }
         if (zones.isNotEmpty()) add(zones.joinToString(", ").lowercase(Locale.getDefault()))
-        if (item.subLabels.isNotEmpty()) add(item.subLabels.joinToString(", "))
+        if (item.subLabels.isNotEmpty()) add(item.subLabels.joinToString(", ") { Format.subLabelName(it) })
     }.joinToString(" · ")
 
     Surface(

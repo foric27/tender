@@ -234,7 +234,7 @@ private fun ObjectInfo(serverId: String, event: FrigateEvent) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             LabelTag(event.label)
-            event.subLabel?.takeIf { it.isNotEmpty() }?.let { SmallTag(it) }
+            event.subLabel?.takeIf { it.isNotEmpty() }?.let { SmallTag(Format.subLabelName(it)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (AppModel.orderedConnections.size > 1 && conn != null) { ServerBadge(conn.server); Spacer(Modifier.width(8.dp)) }
