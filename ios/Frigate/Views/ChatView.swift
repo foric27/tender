@@ -530,13 +530,10 @@ struct ChatLineView: View {
             }
         case .assistant:
             HStack {
-                Text(Self.markdown(line.text))
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.text)
+                ChatMarkdownView(text: line.text)
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.cardBorder, lineWidth: 1))
-                    .textSelection(.enabled)
                 Spacer(minLength: 32)
             }
         case .tools:
@@ -548,24 +545,6 @@ struct ChatLineView: View {
         case .objects:
             EmptyView() // ChatView draws these: they need the server.
         }
-    }
-
-    /// Markdown from the model, with lists and headings turned into plain lines.
-    static func markdown(_ text: String) -> AttributedString {
-        let lines = text.components(separatedBy: "\n").map { raw -> String in
-            var l = raw
-            let trimmed = l.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
-                let indent = String(repeating: "  ", count: (l.count - l.drop(while: { $0 == " " }).count) / 2)
-                l = indent + "• " + trimmed.dropFirst(2)
-            } else if trimmed.hasPrefix("#") {
-                l = "**" + trimmed.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces) + "**"
-            }
-            return l
-        }
-        let joined = lines.joined(separator: "\n")
-        return (try? AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(joined)
     }
 }
 

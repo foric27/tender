@@ -223,21 +223,11 @@ object ChatSessions {
 private val markdownLink = Regex("""^\[([^\]\n]+)]\(((?:[a-zA-Z][a-zA-Z0-9+.-]*://|mailto:)[^\s)]+)\)""")
 
 /**
- * Markdown from the model: bold, italics, code and links inline; lists and headings turned into
- * plain lines. Links are tappable and drawn in `linkColor`, underlined.
+ * Inline Markdown from the model within one block (see [ChatMarkdown]): bold, italics,
+ * strikethrough, code and links. Links are tappable and drawn in `linkColor`, underlined.
  */
-fun chatMarkdown(text: String, linkColor: Color = Color.Unspecified): AnnotatedString {
+fun chatMarkdown(s: String, linkColor: Color = Color.Unspecified): AnnotatedString {
     val linkStyles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-    val lines = text.split("\n").map { raw ->
-        val trimmed = raw.trimStart()
-        val indent = (raw.length - trimmed.length) / 2
-        when {
-            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> "  ".repeat(indent) + "• " + trimmed.drop(2)
-            trimmed.startsWith("#") -> "**" + trimmed.trimStart('#').trim() + "**"
-            else -> raw
-        }
-    }
-    val s = lines.joinToString("\n")
     return buildAnnotatedString {
         var i = 0
         while (i < s.length) {
@@ -260,6 +250,7 @@ fun chatMarkdown(text: String, linkColor: Color = Color.Unspecified): AnnotatedS
             }
             if (span("**", SpanStyle(fontWeight = FontWeight.Bold))) continue
             if (span("__", SpanStyle(fontWeight = FontWeight.Bold))) continue
+            if (span("~~", SpanStyle(textDecoration = TextDecoration.LineThrough))) continue
             if (span("`", SpanStyle(fontFamily = FontFamily.Monospace))) continue
             if (span("*", SpanStyle(fontStyle = FontStyle.Italic))) continue
             append(s[i])
