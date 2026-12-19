@@ -745,6 +745,16 @@ final class AppModel {
     var showRecentAlerts: Bool = UserDefaults.standard.object(forKey: "showRecentAlerts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showRecentAlerts, forKey: "showRecentAlerts") }
     }
+    /// Leaving the app while a camera's live view plays takes the video along in picture in
+    /// picture (`LivePiP`). Off by default: someone who looked at a camera and goes on to
+    /// something else does not get a window they did not ask for.
+    static let autoPiPKey = "autoPiP"
+    var autoPiP: Bool = UserDefaults.standard.bool(forKey: AppModel.autoPiPKey) {
+        didSet {
+            UserDefaults.standard.set(autoPiP, forKey: AppModel.autoPiPKey)
+            NotificationCenter.default.post(name: LivePiP.autoChanged, object: nil)
+        }
+    }
     /// Keep the screen from dimming and locking while Live is shown (`ScreenAwake`). Off by
     /// default: the screen then times out as the device is set.
     static let keepScreenOnKey = "keepScreenOn"

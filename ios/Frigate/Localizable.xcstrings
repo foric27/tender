@@ -3081,6 +3081,34 @@
         }
       }
     },
+    "A camera's live view goes on in a small window when you leave the app while it plays. Otherwise it opens only when you ask for it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liveansicht einer Kamera läuft in einem kleinen Fenster weiter, wenn du die App verlässt, während sie spielt. Sonst öffnet es sich nur, wenn du es willst."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egy kamera élő nézete egy kis ablakban fut tovább, ha lejátszás közben elhagyod az alkalmazást. Különben csak akkor nyílik meg, ha te kéred."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De live weergave van een camera loopt door in een klein venster als je de app verlaat terwijl hij speelt. Anders opent het alleen als je erom vraagt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эфир камеры продолжается в маленьком окне, если вы выходите из приложения во время воспроизведения. Иначе окно открывается, только когда вы его запросите."
+          }
+        }
+      }
+    },
     "A GenAI description has been requested for this review item.": {
       "localizations": {
         "de": {
@@ -17166,6 +17194,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пауза на 8 часов"
+          }
+        }
+      }
+    },
+    "Picture in picture on leaving the app": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild-in-Bild beim Verlassen der App"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kép a képben az alkalmazás elhagyásakor"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beeld-in-beeld bij verlaten van de app"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинка в картинке при выходе из приложения"
           }
         }
       }

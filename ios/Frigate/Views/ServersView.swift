@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 struct ServersView: View {
     @Environment(AppModel.self) private var model
@@ -332,6 +333,12 @@ struct LiveSettingsView: View {
                     row(ToggleRow(title: L("Keep screen on"),
                                   subtitle: L("The screen does not dim or lock while Live or a camera's live view is open."),
                                   isOn: model.keepScreenOn) { model.keepScreenOn = $0 })
+                    if AVPictureInPictureController.isPictureInPictureSupported() && !ProcessInfo.processInfo.isMacCatalystApp {
+                        divider
+                        row(ToggleRow(title: L("Picture in picture on leaving the app"),
+                                      subtitle: L("A camera's live view goes on in a small window when you leave the app while it plays. Otherwise it opens only when you ask for it."),
+                                      isOn: model.autoPiP) { model.autoPiP = $0 })
+                    }
                 }
                 .card()
 

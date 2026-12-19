@@ -524,9 +524,10 @@ fun CameraScreen(route: CameraRoute) {
         }
     }
 
-    // Picture in picture: offered while the video plays, shaped as the video; leaving the app
-    // takes it along (Android 12 and later by itself, earlier through the activity).
-    val pipParams = remember(player.playing, player.videoWidth, player.videoHeight, cameraOn) {
+    // Picture in picture: offered while the video plays, shaped as the video. With the setting on,
+    // leaving the app takes it along (Android 12 and later by itself, earlier through the activity).
+    val autoPip = AppModel.autoPip
+    val pipParams = remember(player.playing, player.videoWidth, player.videoHeight, cameraOn, autoPip) {
         if (!player.playing || !cameraOn) null else {
             val w = player.videoWidth.takeIf { it > 0 } ?: 16.0
             val h = player.videoHeight.takeIf { it > 0 } ?: 9.0
@@ -535,7 +536,7 @@ fun CameraScreen(route: CameraRoute) {
                 .setAspectRatio(android.util.Rational((ratio * 1000).toInt(), 1000))
                 .apply {
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        setAutoEnterEnabled(true)
+                        setAutoEnterEnabled(autoPip)
                         setSeamlessResizeEnabled(true)
                     }
                 }
@@ -543,7 +544,9 @@ fun CameraScreen(route: CameraRoute) {
         }
     }
     DisposableEffect(pipParams) {
-        AppChrome.pipParams = pipParams
+        // Only the automatic entry on leaving the app (before Android 12) reads this.
+        val published = pipParams?.takeIf { autoPip }
+        AppChrome.pipParams = published
         val activity = MainActivity.current
         if (activity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             runCatching {
@@ -551,7 +554,7 @@ fun CameraScreen(route: CameraRoute) {
             }
         }
         onDispose {
-            if (AppChrome.pipParams === pipParams) AppChrome.pipParams = null
+            if (AppChrome.pipParams === published) AppChrome.pipParams = null
             if (activity != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 runCatching { activity.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) }
             }

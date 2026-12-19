@@ -781,6 +781,9 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
     private let controller: AVPictureInPictureController
     private weak var state: LivePlayerState?
     private var possibleObservation: NSKeyValueObservation?
+    private var autoObserver: NSObjectProtocol?
+    /// Posted when the setting to start picture in picture on leaving the app changes.
+    static let autoChanged = Notification.Name("TenderAutoPiPChanged")
 
     init(layer: AVSampleBufferDisplayLayer, state: LivePlayerState) {
         self.state = state
@@ -791,9 +794,10 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
         super.init()
         controller.delegate = self
         controller.requiresLinearPlayback = true
-        #if !targetEnvironment(macCatalyst)
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
-        #endif
+        applyAuto()
+        autoObserver = NotificationCenter.default.addObserver(forName: Self.autoChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyAuto() }
+        }
         possibleObservation = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] c, _ in
             let possible = c.isPictureInPicturePossible
             Task { @MainActor in
@@ -830,6 +834,18 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
     /// The first frame is on the layer: the system checks again whether the window can open.
     func videoStarted() {
         controller.invalidatePlaybackState()
+        // Leaving the app can only take the video along with a playback session in place.
+        if Self.autoOn { AppAudio.activateForPiP() }
+    }
+
+    /// The setting in Live settings, off by default: then only the button opens the window.
+    private static var autoOn: Bool { UserDefaults.standard.bool(forKey: AppModel.autoPiPKey) }
+
+    private func applyAuto() {
+        #if !targetEnvironment(macCatalyst)
+        controller.canStartPictureInPictureAutomaticallyFromInline = Self.autoOn
+        if Self.autoOn, state?.playing == true { AppAudio.activateForPiP() }
+        #endif
     }
 
     /// When the player goes. AVKit still has layout callbacks queued for the controller, and
@@ -841,6 +857,8 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
         let wasActive = controller.isPictureInPictureActive
         if wasActive { controller.stopPictureInPicture() }
         possibleObservation = nil
+        if let autoObserver { NotificationCenter.default.removeObserver(autoObserver) }
+        autoObserver = nil
         controller.delegate = nil
         let controller = controller
         if !wasActive { controller.contentSource = nil }

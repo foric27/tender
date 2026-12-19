@@ -79,6 +79,8 @@ object AppModel {
     var liveLabels by mutableStateOf(Prefs.bool("liveLabels", true)); private set
     /** Keep the screen from dimming and locking while Live or a camera's live view is shown. Off by default. */
     var keepScreenOn by mutableStateOf(Prefs.bool("keepScreenOn", false)); private set
+    /** Leaving the app while a camera's live view plays takes it along in picture in picture. Off by default: only the menu item opens it then. */
+    var autoPip by mutableStateOf(Prefs.bool("autoPip", false)); private set
     /** The camera group Live shows (a name, or the "Now active" chip); null for all cameras. Kept across launches. */
     var liveGroup by mutableStateOf(Prefs.string("liveGroup")); private set
     var tileStream by mutableStateOf(TileStream.entries.firstOrNull { it.raw == Prefs.string("tileStream") } ?: TileStream.Automatic); private set
@@ -120,6 +122,7 @@ object AppModel {
     private val tileSoundSerializer get() = SetSerializer(String.serializer())
     fun updateLiveLabels(v: Boolean) { liveLabels = v; Prefs.setBool("liveLabels", v) }
     fun updateKeepScreenOn(v: Boolean) { keepScreenOn = v; Prefs.setBool("keepScreenOn", v) }
+    fun updateAutoPip(v: Boolean) { autoPip = v; Prefs.setBool("autoPip", v) }
     fun updateLiveGroup(v: String?) { liveGroup = v; Prefs.setString("liveGroup", v) }
     fun updateTileStream(v: TileStream) { tileStream = v; Prefs.setString("tileStream", v.raw) }
 

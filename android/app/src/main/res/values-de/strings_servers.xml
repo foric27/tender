@@ -69,6 +69,8 @@
     <string name="live_labels_info">Uhrzeit, Aufnahmestatus, Hinweise auf ausgeschaltete Funktionen, Objektsymbole und Bewegungspunkt über dem Livebild, auf den Kacheln und in der Liveansicht einer Kamera. Eine Uhrzeit im Bild selbst kommt von der Kamera.</string>
     <string name="keep_screen_on">Bildschirm anlassen</string>
     <string name="keep_screen_on_info">Der Bildschirm wird nicht gedimmt oder gesperrt, solange Live oder die Liveansicht einer Kamera geöffnet ist.</string>
+    <string name="auto_pip">Bild-in-Bild beim Verlassen der App</string>
+    <string name="auto_pip_info">Die Liveansicht einer Kamera läuft in einem kleinen Fenster weiter, wenn du die App verlässt, während sie spielt. Sonst öffnet es sich nur, wenn du es willst.</string>
     <string name="alerts">Alarme</string>
     <string name="show_recent_alerts">Neueste Alarme zeigen</string>
     <string name="show_recent_alerts_info">Zeigt ungeprüfte Alarme des letzten Tages oben in Live.</string>
