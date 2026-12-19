@@ -498,7 +498,8 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
 
     fun latestImageUrl(camera: String, height: Int? = null): String = urlString("api/$camera/latest.jpg", mapOf("height" to height?.toString()))
     fun mjpegUrl(camera: String, height: Int = 720): String = urlString("api/$camera", mapOf("height" to height.toString()))
-    fun thumbnailUrl(event: FrigateEvent): String = urlString("api/events/${event.id}/thumbnail.webp")
+    fun thumbnailUrl(event: FrigateEvent): String = thumbnailUrl(event.id)
+    fun thumbnailUrl(eventId: String): String = urlString("api/events/$eventId/thumbnail.webp")
     /** Snapshot of an object with its bounding box drawn in. */
     fun snapshotUrl(event: FrigateEvent, bbox: Boolean = true): String =
         urlString("api/events/${event.id}/snapshot.jpg", if (bbox) mapOf("bbox" to "1") else emptyMap())

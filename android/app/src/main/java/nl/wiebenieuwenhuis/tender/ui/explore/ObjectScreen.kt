@@ -89,7 +89,7 @@ fun ObjectScreen(route: ObjectRoute) {
 
     LaunchedEffect(route, client, offline) {
         if (client == null) { if (offline) resolved = true; return@LaunchedEffect }
-        if (!resolved) {
+        if (!resolved && !route.objectOnly) {
             val review = runCatching { client.reviewForEvent(route.eventId) }.getOrNull()
             if (review != null) {
                 ItemCache.put(review)
