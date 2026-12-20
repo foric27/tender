@@ -115,6 +115,7 @@ private fun CameraStrip(
             jobs.awaitAll()
         }
         loaded = true
+        shown.ready = true
         shown.show(wallTime())
         if (playing()) shown.play(wallTime(), rate())
     }
@@ -144,6 +145,12 @@ private fun CameraStrip(
             val width = height * cam.aspectRatio.coerceIn(1f, 2.4f)
             val active = hasMotion(activity[cam.name], second.toDouble())
             val preview = previews[cam.name]
+            // Only a thumbnail on screen loads and plays its preview: a row of many cameras
+            // scrolls, and the ones out of view would fetch for nothing.
+            DisposableEffect(cam.name) {
+                shown.enter(cam.name, wallTime(), playing(), rate())
+                onDispose { shown.leave(cam.name) }
+            }
             Column(
                 Modifier.width(width).clickable { onSelect(cam.name) }.semantics { contentDescription = cam.displayName },
             ) {
@@ -180,17 +187,37 @@ private fun hasMotion(list: List<MotionActivity>?, t: Double): Boolean {
     return (list[found].motion ?: 0.0) > 0
 }
 
-/** The strip's previews, and the camera playing (its preview is not in the row). */
+/**
+ * The strip's previews, and the camera playing (its preview is not in the row). Only the cameras
+ * whose thumbnail is on screen ([onScreen]) load and play their preview.
+ */
 private class StripMoment(private val previews: Map<String, PreviewScrubber>, var current: String) {
+    private val onScreen = mutableSetOf<String>()
+    /** The previews know their files: a thumbnail coming into view can catch up at once. */
+    var ready = false
+
     fun follow(camera: String) { current = camera }
 
     fun show(t: Double) {
-        for ((name, p) in previews) if (name != current) p.show(t)
+        for (name in onScreen) if (name != current) previews[name]?.show(t)
     }
 
     /** Plays the row's previews along with the video, from [t] at [rate]. */
     fun play(t: Double, rate: Float) {
-        for ((name, p) in previews) if (name == current) p.stopFollowing() else p.follow(t, rate)
+        for ((name, p) in previews) if (name != current && name in onScreen) p.follow(t, rate) else p.stopFollowing()
+    }
+
+    /** A thumbnail scrolled into view catches up with the playhead. */
+    fun enter(name: String, t: Double, playing: Boolean, rate: Float) {
+        onScreen += name
+        if (!ready || name == current) return
+        val p = previews[name] ?: return
+        if (playing) p.follow(t, rate) else p.show(t)
+    }
+
+    fun leave(name: String) {
+        onScreen -= name
+        previews[name]?.stopFollowing()
     }
 
     fun stop() {
