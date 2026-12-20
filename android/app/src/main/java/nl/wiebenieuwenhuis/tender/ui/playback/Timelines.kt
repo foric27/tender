@@ -558,6 +558,8 @@ fun PlaybackTimeline(
      * stream): those rows get a grey line instead of a blue one.
      */
     mainMap: RecordingMap? = null,
+    /** The zoom buttons at the top right instead of the bottom: the timeline runs on under the navigation bar. */
+    zoomButtonsAtTop: Boolean = false,
 ) {
     val colors = timelineColors(false)
     val painters = rememberLabelPainters(reviews)
@@ -775,7 +777,7 @@ fun PlaybackTimeline(
         }
 
         if (!compact || maxHeight > 260.dp) {
-            Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(if (zoomButtonsAtTop) Alignment.TopEnd else Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ZoomButton(Icons.Filled.ZoomIn, stringResource(R.string.playback_zoom_in), secondsPerRow > zooms.first() + 0.5) {
                     secondsPerRow = zooms.lastOrNull { it < secondsPerRow - 0.5 } ?: zooms.first()
                 }

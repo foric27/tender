@@ -63,7 +63,6 @@
     <string name="record">Opnemen</string>
     <string name="ptz">PTZ</string>
     <string name="fullscreen">Volledig scherm</string>
-    <string name="exit_fullscreen">Volledig scherm sluiten</string>
     <string name="microphone_failed">De microfoon kon niet worden gebruikt (%1$s).</string>
     <string name="no_activity_today">Vandaag geen activiteit</string>
     <string name="today_failed">Kon de activiteit van vandaag niet laden</string>

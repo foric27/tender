@@ -52,16 +52,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.foundation.layout.RowScope
+import nl.wiebenieuwenhuis.tender.ui.playback.BarButton
+import nl.wiebenieuwenhuis.tender.ui.playback.ControlCard
+import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenControls
+import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenTitle
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material.icons.filled.MoreVert
@@ -137,7 +143,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -603,6 +608,32 @@ fun CameraScreen(route: CameraRoute) {
 
     val audioEnabled = player.hasAudio || player.activeMode != "mjpeg"
 
+    /**
+     * The camera's buttons, icons only (the names are for TalkBack), the same under the video and in
+     * full screen: sound, talk, snapshot, record, PTZ and (under the video) full screen. A button
+     * that is on takes the colour of what it does. Nothing to hear, capture or record while the
+     * camera is off.
+     */
+    @Composable
+    fun RowScope.LiveButtons(spread: Boolean, fullscreen: Boolean = false) {
+        val onTint = MaterialTheme.colorScheme.primary
+        BarButton(if (player.muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+            stringResource(R.string.audio), spread, enabled = cameraOn && audioEnabled,
+            tint = if (player.muted) MaterialTheme.colorScheme.onSurface else onTint) { toggleSound(); keepOverlay() }
+        if (canTalk) BarButton(if (player.talking) Icons.Filled.Mic else Icons.Filled.MicNone, stringResource(R.string.talk), spread,
+            enabled = cameraOn, tint = if (player.talking) onTint else MaterialTheme.colorScheme.onSurface) { toggleTalk(); keepOverlay() }
+        // Not on a TV: it has nowhere to send a picture to.
+        if (!tv) BarButton(Icons.Outlined.PhotoCamera, stringResource(R.string.snapshot), spread, enabled = cameraOn, busy = snapshotBusy) {
+            snapshot(); keepOverlay()
+        }
+        BarButton(if (manualEventId == null) Icons.Outlined.FiberManualRecord else Icons.Filled.StopCircle, stringResource(R.string.record), spread,
+            enabled = cameraOn, busy = recordBusy,
+            tint = if (manualEventId != null) Palette.status.recording else MaterialTheme.colorScheme.onSurface) { toggleRecording(); keepOverlay() }
+        if (camera.hasOnvif) BarButton(Icons.Outlined.OpenWith, stringResource(R.string.ptz), spread, enabled = cameraOn,
+            tint = if (showPtz) onTint else MaterialTheme.colorScheme.onSurface) { showPtz = !showPtz; keepOverlay() }
+        if (fullscreen) BarButton(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen), spread, enabled = cameraOn) { setFullscreen(true) }
+    }
+
     if (AppChrome.pip) {
         // In the small window: the video alone.
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -637,15 +668,14 @@ fun CameraScreen(route: CameraRoute) {
         // Full screen: video, and an overlay that hides on tap or after 4 s.
         nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { Box(Modifier.fillMaxSize().background(Color.Black)) {
             playerContent(Modifier.fillMaxSize(), false, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
-            // Fades in and out as the controls above do, instead of popping up.
-            androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 64.dp),
+            // Fades in and out as the controls do, instead of popping up; above the row of buttons at the bottom.
+            androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 96.dp),
                 enter = fadeIn(), exit = fadeOut()) {
                 PtzControls(conn, client, camera.name, overlay = true)
             }
-            androidx.compose.animation.AnimatedVisibility(overlayVisible, enter = fadeIn(), exit = fadeOut()) {
+            if (tv) androidx.compose.animation.AnimatedVisibility(overlayVisible, enter = fadeIn(), exit = fadeOut()) {
                 // Moving between the controls with the remote keeps them up.
                 Box(Modifier.fillMaxSize().onTvFocusMoved { keepOverlay() }) {
-                    if (tv) {
                         TvCameraOverlay(conn, camera, subtitle, objects,
                             nl.wiebenieuwenhuis.tender.ui.live.liveCameraOrder(conn, route.camera), ::switchTo,
                             status = {
@@ -688,20 +718,16 @@ fun CameraScreen(route: CameraRoute) {
                                 }
                             }
                         }
-                    } else {
-                    Row(
-                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // Not on a TV: the remote has a Back button.
-                        if (tv) Spacer(Modifier.width(8.dp)) else IconButton(onClick = { if (turnedForFullscreen || filling) setFullscreen(false) else nav.popBackStack() }) {
-                            Icon(if (turnedForFullscreen || filling) Icons.Filled.FullscreenExit else Icons.AutoMirrored.Filled.ArrowBack,
-                                stringResource(if (turnedForFullscreen || filling) R.string.exit_fullscreen else R.string.back), tint = Color.White)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(camera.displayName, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(subtitle, color = Color(0xFF9AA3AF), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                }
+            } else {
+                // The same full screen as every video screen: the way out at the top left, the
+                // camera's own choices along the top, the buttons in one row at the bottom.
+                val leaves = turnedForFullscreen || filling
+                FullscreenControls(
+                    overlayVisible, exitsFullscreen = leaves,
+                    onExit = { if (leaves) setFullscreen(false) else nav.popBackStack() },
+                    top = {
+                        FullscreenTitle(camera.displayName, subtitle, Modifier.weight(1f))
                         StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
                         if (streams.size > 1) StreamChip(streams.map { it.title to it.name }, player.stream, Modifier,
                             onOpen = { streamMenuOpen = true; keepOverlay() }, onClose = { streamMenuOpen = false; keepOverlay() }) { s ->
@@ -709,31 +735,17 @@ fun CameraScreen(route: CameraRoute) {
                         }
                         Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
                         MoreMenu(Color.White)
-                    }
-                    Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).alpha(if (cameraOn) 1f else 0.4f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OverlayButton(if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                            stringResource(R.string.audio), enabled = cameraOn && audioEnabled) { toggleSound(); keepOverlay() }
-                        // Not on a TV: it has nowhere to send a picture to.
-                        if (!tv) OverlayButton(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), busy = snapshotBusy, enabled = cameraOn) { snapshot(); keepOverlay() }
-                        OverlayButton(if (manualEventId == null) Icons.Outlined.FiberManualRecord else Icons.Filled.Stop, stringResource(R.string.record),
-                            busy = recordBusy, ring = if (manualEventId != null) Palette.status.recording else null, enabled = cameraOn) { toggleRecording(); keepOverlay() }
-                        if (canTalk) OverlayButton(if (player.talking) Icons.Filled.Mic else Icons.Filled.MicNone, stringResource(R.string.talk),
-                            ring = if (player.talking) MaterialTheme.colorScheme.primary else null, enabled = cameraOn) { toggleTalk(); keepOverlay() }
-                        if (camera.hasOnvif) OverlayButton(if (showPtz) Icons.Filled.Close else Icons.Outlined.OpenWith, stringResource(R.string.ptz), enabled = cameraOn) {
-                            showPtz = !showPtz; keepOverlay()
-                        }
-                    }
-                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        objects.forEach { LabelIcon(it, size = 22.dp) }
+                    },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { LiveButtons(spread = false) }
                         Spacer(Modifier.weight(1f))
+                        objects.forEach { LabelIcon(it, size = 22.dp) }
                         OutlinedButton(onClick = { nav.navigate(PlaybackRoute(route.serverId, route.camera, startOfToday())) },
                             modifier = Modifier.focusRequester(controlsFocus),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.55f))) {
-                            Icon(Icons.Outlined.History, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.playback))
+                            Icon(Icons.Outlined.History, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.playback), maxLines = 1)
                         }
-                    }
                     }
                 }
             }
@@ -743,32 +755,23 @@ fun CameraScreen(route: CameraRoute) {
         ScreenScaffold(camera.displayName, subtitle = subtitle, actions = { MoreMenu() }) { pad ->
             BoxWithConstraints(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
                 val stripHeight = 196.dp
-                val videoHeight = min(maxWidth / aspect, maxHeight - stripHeight).coerceAtLeast(160.dp)
+                // The control bar under the video.
+                val controlsHeight = 64.dp
+                val videoHeight = min(maxWidth / aspect, maxHeight - stripHeight - controlsHeight).coerceAtLeast(160.dp)
                 // An upright camera (a hallway view, a doorbell): the full width, black bars beside
                 // the picture, so the buttons and chips over it have room.
                 val videoWidth = if (aspect < 1f) maxWidth else videoHeight * aspect
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.height(videoHeight).width(videoWidth).clip(RoundedCornerShape(12.dp))) {
                         playerContent(Modifier.fillMaxSize(), true, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
-                        androidx.compose.animation.AnimatedVisibility(overlayVisible || player.talking, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-                            Row(Modifier.padding(16.dp).alpha(if (cameraOn) 1f else 0.4f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                OverlayButton(if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                    stringResource(R.string.audio), size = 56, filled = !player.muted, enabled = cameraOn && audioEnabled) { toggleSound(); keepOverlay() }
-                                if (canTalk) OverlayButton(if (player.talking) Icons.Filled.Mic else Icons.Filled.MicNone, stringResource(R.string.talk),
-                                    size = 56, filled = player.talking, enabled = cameraOn) { toggleTalk(); keepOverlay() }
-                                OverlayButton(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), size = 56, busy = snapshotBusy, enabled = cameraOn) { snapshot(); keepOverlay() }
-                                OverlayButton(if (manualEventId == null) Icons.Outlined.FiberManualRecord else Icons.Filled.Stop, stringResource(R.string.record),
-                                    size = 56, busy = recordBusy, filled = manualEventId != null, fillColor = Palette.status.recording, enabled = cameraOn) { toggleRecording(); keepOverlay() }
-                                if (camera.hasOnvif) OverlayButton(Icons.Outlined.OpenWith, stringResource(R.string.ptz), size = 56, filled = showPtz, enabled = cameraOn) {
-                                    showPtz = !showPtz; keepOverlay()
-                                }
-                                OverlayButton(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen), size = 56) { setFullscreen(true) }
-                            }
-                        }
-                        androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 96.dp),
+                        androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
                             enter = fadeIn(), exit = fadeOut()) {
                             PtzControls(conn, client, camera.name, overlay = true)
                         }
+                    }
+                    // Under the video, as wide as the picture, as in playback: the picture stays clear.
+                    ControlCard(Modifier.width(videoWidth).padding(top = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { LiveButtons(spread = true, fullscreen = true) }
                     }
                     TodayHeader(route) { }
                     TodayRow(client, route, reviews, loadingReviews, reviewsFailed, { reviewsToken++ }, reviewActions)
@@ -790,16 +793,9 @@ fun CameraScreen(route: CameraRoute) {
                 // drop off the screen. The picture is then whole, with black bars beside it.
                 val videoHeight = min(screenWidth / boxAspect, screenHeight - phoneControlsHeight).coerceAtLeast(160.dp)
                 playerContent(Modifier.height(videoHeight).fillMaxWidth(), true, panorama) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp).alpha(if (cameraOn) 1f else 0.35f), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ControlButton(if (player.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                        stringResource(R.string.audio), active = !player.muted, enabled = cameraOn && audioEnabled) { toggleSound() }
-                    if (canTalk) ControlButton(if (player.talking) Icons.Filled.Mic else Icons.Filled.MicNone, stringResource(R.string.talk),
-                        active = player.talking, enabled = cameraOn) { toggleTalk() }
-                    ControlButton(Icons.Filled.PhotoCamera, stringResource(R.string.snapshot), busy = snapshotBusy, enabled = cameraOn) { snapshot() }
-                    ControlButton(if (manualEventId == null) Icons.Outlined.FiberManualRecord else Icons.Filled.Stop, stringResource(R.string.record),
-                        active = manualEventId != null, activeColor = Palette.status.recording, busy = recordBusy, enabled = cameraOn) { toggleRecording() }
-                    if (camera.hasOnvif) ControlButton(Icons.Outlined.OpenWith, stringResource(R.string.ptz), active = showPtz, enabled = cameraOn) { showPtz = !showPtz }
-                    ControlButton(Icons.Filled.Fullscreen, stringResource(R.string.fullscreen), enabled = cameraOn) { setFullscreen(true) }
+                // Under the video, in the same card as playback's controls: icons only.
+                ControlCard(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { LiveButtons(spread = true, fullscreen = true) }
                 }
                 // PTZ under the controls: the video stays in view and usable while steering.
                 // Only its height animates: the default (expandIn) also grows the width, so it would
@@ -849,8 +845,8 @@ fun CameraScreen(route: CameraRoute) {
     }
 }
 
-/** Room under the video on a phone held upright: the controls (80 dp) and the Today header (64 dp), and a little of the events. */
-private val phoneControlsHeight = 168.dp
+/** Room under the video on a phone held upright: the controls (60 dp) and the Today header (64 dp), and a little of the events. */
+private val phoneControlsHeight = 148.dp
 
 /** Hides or shows the status and navigation bars (full-screen video). */
 private fun setSystemBars(hidden: Boolean) {
@@ -983,17 +979,16 @@ private fun VideoBox(
                 Modifier.fillMaxSize().graphicsLayer { translationX = shift.value + if (shift.value < 0f) size.width else -size.width }.background(Color.Black),
                 contentScale = ContentScale.Fit, placeholderUrl = client.latestImageUrl(neighbour, 270))
         }
-        // What lies over the video hides with the overlay (a tap shows it again), as in playback;
-        // a running manual recording always shows: it is the way to see it is on.
+        // What lies over the video hides with the overlay (a tap shows it again), as in playback,
+        // a running manual recording too: the red stop button in the controls shows it is on.
         if (chrome && cameraOn) Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedVisibility(chipsVisible, enter = fadeIn(), exit = fadeOut()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
-                    StatusChips(conn, camera, recordingNow, false, manualStarted)
+                    StatusChips(conn, camera, recordingNow, manualRecording, manualStarted)
                     (conn.activeObjects[camera.name] ?: emptyList()).forEach { LabelIcon(it, size = 22.dp) }
                 }
             }
-            if (manualRecording) ManualRecordingBadge(manualStarted)
         }
         if (chrome && cameraOn && streams.size > 1) androidx.compose.animation.AnimatedVisibility(chipsVisible, Modifier.align(Alignment.TopEnd).padding(8.dp),
             enter = fadeIn(), exit = fadeOut()) {
@@ -1158,37 +1153,6 @@ private fun StreamChip(
         DropdownMenu(open, { open = false; onClose() }) {
             for ((title, name) in streams) DropdownMenuItem(text = { Text(title) }, leadingIcon = { if (name == current) Icon(Icons.Filled.Check, null) },
                 onClick = { open = false; onClose(); onPick(name) })
-        }
-    }
-}
-
-/** A round control under the video, with its label; a spinner while it waits for the server. */
-@Composable
-private fun ControlButton(icon: ImageVector, label: String, active: Boolean = false, activeColor: Color = MaterialTheme.colorScheme.primary,
-                          enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.alpha(if (enabled) 1f else 0.35f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Surface(onClick = onClick, enabled = enabled && !busy, shape = CircleShape,
-            color = if (active) activeColor else MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(48.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                if (busy) SmallSpinner() else Icon(icon, label, tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-            }
-        }
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** A round button over the video (landscape and tablet), with an optional on-state ring or fill. */
-@Composable
-private fun OverlayButton(
-    icon: ImageVector, label: String, size: Int = 44, busy: Boolean = false, enabled: Boolean = true,
-    ring: Color? = null, filled: Boolean = false, fillColor: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit,
-) {
-    Surface(onClick = onClick, enabled = enabled && !busy, shape = CircleShape,
-        color = if (filled) fillColor else Color.Black.copy(alpha = 0.6f),
-        modifier = Modifier.size(size.dp).alpha(if (enabled) 1f else 0.4f).then(if (ring != null) Modifier.border(2.dp, ring, CircleShape) else Modifier)) {
-        Box(contentAlignment = Alignment.Center) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            else Icon(icon, label, tint = Color.White, modifier = Modifier.size((size * 0.45f).dp))
         }
     }
 }

@@ -63,7 +63,6 @@
     <string name="record">Записать</string>
     <string name="ptz">PTZ</string>
     <string name="fullscreen">Полноэкранный режим</string>
-    <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="microphone_failed">Не удалось использовать микрофон (%1$s).</string>
     <string name="no_activity_today">Сегодня активности нет</string>
     <string name="today_failed">Не удалось загрузить активность за сегодня</string>

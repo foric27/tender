@@ -63,7 +63,6 @@
     <string name="record">Record</string>
     <string name="ptz">PTZ</string>
     <string name="fullscreen">Fullscreen</string>
-    <string name="exit_fullscreen">Exit full screen</string>
     <string name="microphone_failed">The microphone could not be used (%1$s).</string>
     <string name="no_activity_today">No activity today</string>
     <string name="today_failed">Couldn\'t load today\'s activity</string>

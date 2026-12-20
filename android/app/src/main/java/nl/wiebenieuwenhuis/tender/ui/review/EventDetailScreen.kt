@@ -8,12 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,18 +39,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Save
@@ -91,12 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -156,9 +142,15 @@ import nl.wiebenieuwenhuis.tender.ui.playback.ZoomableVideo
 import nl.wiebenieuwenhuis.tender.ui.components.rememberVideoPlayer
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 import nl.wiebenieuwenhuis.tender.ui.explore.ObjectDescriptionSection
-import nl.wiebenieuwenhuis.tender.ui.playback.VideoOverlayControls
+import nl.wiebenieuwenhuis.tender.ui.playback.BarButton
+import nl.wiebenieuwenhuis.tender.ui.playback.ClipSeekBar
+import nl.wiebenieuwenhuis.tender.ui.playback.ControlCard
+import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenControls
+import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenTitle
+import nl.wiebenieuwenhuis.tender.ui.playback.OrientationUnlock
+import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackBarButtons
+import nl.wiebenieuwenhuis.tender.ui.playback.turnForFullscreen
 import nl.wiebenieuwenhuis.tender.ui.playback.FollowPlaybackSound
-import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackSound
 import nl.wiebenieuwenhuis.tender.ui.playback.playbackKeys
 import nl.wiebenieuwenhuis.tender.ui.playback.rememberKeyFocus
 import java.util.Calendar
@@ -317,9 +309,25 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         if (ps.wantsToPlay && !ps.scrubbing) overlayVisible = false
     }
 
-    // Full screen is for tablets (a phone turns sideways for it); Back leaves it first.
-    LaunchedEffect(wide) { if (!wide) fullscreen = false }
-    BackHandler(fullscreen) { fullscreen = false; keepOverlay() }
+    // Full screen: on a tablet the video fills the window; on a phone it is the landscape view, and
+    // the button turns the screen for it, as in playback. Back leaves it first.
+    val activity = androidx.activity.compose.LocalActivity.current
+    /** The phone was turned by the full-screen button: leaving the screen gives the turn back. */
+    val turned = remember { booleanArrayOf(false) }
+    fun setFullscreen(on: Boolean) {
+        // The controls show on the way in, so the way back out is in view.
+        overlayVisible = true
+        keepOverlay()
+        fullscreen = on
+        if (!wide) { turnForFullscreen(activity, on); turned[0] = on }
+    }
+    OrientationUnlock(activity)
+    // Phone: turned upright again by hand, full screen ends with it.
+    LaunchedEffect(landscape) { if (!landscape && !wide) fullscreen = false }
+    DisposableEffect(Unit) {
+        onDispose { if (turned[0]) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    BackHandler(fullscreen) { setFullscreen(false) }
 
     // Full screen: no tab bar or rail, no system bars.
     val view = LocalView.current
@@ -492,7 +500,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     }
 
     @Composable
-    fun BoxScope.PlayerStatus(showPlay: Boolean) {
+    fun BoxScope.PlayerStatus() {
         Box(Modifier.align(Alignment.Center)) {
             when {
                 noRecording -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -505,49 +513,53 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                     Text(ps.error ?: "", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 }
                 ps.buffering || ps.duration == 0.0 -> CircularProgressIndicator(color = Color.White)
-                showPlay && !ps.wantsToPlay -> RoundButton(Icons.Filled.PlayArrow, stringResource(R.string.review_play), 56) { player.play() }
             }
         }
     }
 
+    // The buttons and seek row work once the video has loaded; not while it buffers, which would
+    // end a drag on the seek row halfway.
+    val controlsEnabled = !noRecording && ps.error == null && ps.duration > 0
+
+    /** The clip's start, the bar with the event on it, and its end: the time of day, like Frigate. */
     @Composable
-    fun CenterControls(modifier: Modifier = Modifier) {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.Filled.Replay10, stringResource(R.string.review_back_10), 48) { seek(ps.position - 10); keepOverlay() }
-            RoundButton(if (ps.wantsToPlay) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                stringResource(if (ps.wantsToPlay) R.string.review_pause else R.string.review_play), 60,
-                Modifier.focusRequester(controlsFocus)) {
-                togglePlay()
+    fun SeekRow(modifier: Modifier = Modifier) {
+        ClipSeekBar(
+            ps.position, ps.duration,
+            leading = Format.time(origin + ps.position, seconds = true),
+            trailing = Format.time(origin + (if (ps.duration > 0) ps.duration else clipEnd - origin), seconds = true),
+            onScrub = { t, done ->
+                ps.scrubbing = !done
+                seek(t, precise = done)
                 keepOverlay()
-            }
-            RoundButton(Icons.Filled.Forward10, stringResource(R.string.review_forward_10), 48) { seek(ps.position + 10); keepOverlay() }
-            RoundButton(if (PlaybackSound.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                stringResource(if (PlaybackSound.muted) R.string.playback_unmute else R.string.playback_mute), 48) {
-                PlaybackSound.toggle(); keepOverlay()
-            }
+            },
+            modifier = modifier, band = (activityStart - origin) to (activityEnd - origin), enabled = controlsEnabled,
+        )
+    }
+
+    /** The same buttons as on every recording screen; full screen at the end, only into it. */
+    @Composable
+    fun ButtonRow(spread: Boolean, modifier: Modifier = Modifier) {
+        PlaybackBarButtons(
+            playing = ps.wantsToPlay, rate = rate,
+            onSkip = { seek(ps.position + it) }, onTogglePlay = { togglePlay() },
+            onRate = { rate = it; player.setPlaybackSpeed(it) },
+            modifier = modifier, spread = spread, enabled = controlsEnabled,
+            playModifier = Modifier.focusRequester(controlsFocus), onUse = { keepOverlay() },
+            onMenuOpen = { menusOpen++ }, onMenuClose = { menusOpen-- },
+        ) {
+            // The way out is at the top left, and a phone held sideways is full screen already.
+            if (!fullscreen && !landscape && !tv) BarButton(Icons.Filled.Fullscreen, stringResource(R.string.review_full_screen), spread,
+                enabled = !noRecording) { setFullscreen(true) }
         }
     }
 
+    /** Under the video: the seek row over the buttons, in one card. Always there, so nothing moves. */
     @Composable
-    fun Scrubber(onDark: Boolean, modifier: Modifier = Modifier) {
-        Column(modifier.padding(horizontal = 16.dp).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            EventScrubber(
-                position = ps.position, duration = ps.duration,
-                eventStart = activityStart - origin, eventEnd = activityEnd - origin, onDark = onDark,
-                onScrub = { t, done ->
-                    ps.scrubbing = !done
-                    seek(t, precise = done)
-                    keepOverlay()
-                },
-            )
-            // The time of day, like Frigate: where the playhead is, and where the clip ends.
-            Row {
-                val color = if (onDark) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                Text(Format.time(origin + ps.position, seconds = true), color = color, style = MaterialTheme.typography.bodySmall.merge(MonoDigits))
-                Spacer(Modifier.weight(1f))
-                Text(Format.time(origin + (if (ps.duration > 0) ps.duration else clipEnd - origin), seconds = true), color = color,
-                    style = MaterialTheme.typography.bodySmall.merge(MonoDigits))
-            }
+    fun ControlBar(modifier: Modifier = Modifier) {
+        ControlCard(modifier) {
+            SeekRow(Modifier.padding(horizontal = 10.dp).padding(top = 6.dp))
+            ButtonRow(spread = !wide)
         }
     }
 
@@ -560,27 +572,11 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
             if (!ps.appeared && !noRecording && posterUrl != null) {
                 RemoteImage(posterUrl, Modifier.matchParentSize(), contentScale = ContentScale.Fit)
             }
-            PlayerStatus(showPlay = !overlayVisible)
-            // Along the bottom, as on the playback screen: back 10 s, play/pause, forward 10 s and the speed.
-            AnimatedVisibility(overlayVisible && canPlay, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-                VideoOverlayControls(
-                    playing = ps.wantsToPlay, rate = rate,
-                    onSkip = { seek(ps.position + it) },
-                    onTogglePlay = { togglePlay() },
-                    onRate = { rate = it; player.setPlaybackSpeed(it) },
-                    large = wide, onUse = { keepOverlay() },
-                    onMenuOpen = { menusOpen++ }, onMenuClose = { menusOpen-- },
-                )
-            }
-            // Fades with the controls, as on the playback screen (#55).
+            // Play and pause are in the bar under the video.
+            PlayerStatus()
+            // Fades after a few seconds of playback, as on the playback screen (#55); a tap brings it back.
             if (ps.appeared) AnimatedVisibility(overlayVisible, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
                 TimeLabel(Modifier.padding(10.dp))
-            }
-            // Tablets only: on a phone, turning it sideways is full screen.
-            if (wide && !noRecording) AnimatedVisibility(overlayVisible, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
-                RoundButton(Icons.Filled.Fullscreen, stringResource(R.string.review_full_screen), 40, Modifier.padding(8.dp)) {
-                    fullscreen = true; keepOverlay()
-                }
             }
         }
     }
@@ -599,8 +595,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-            Text(camName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(timeRange, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The camera and the time are in the top bar.
         }
     }
 
@@ -852,48 +847,40 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
             nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { Box(Modifier.fillMaxSize().background(Color.Black)) {
                 ZoomableVideo(player, Modifier.fillMaxSize()) { overlayVisible = !overlayVisible; keepOverlay() }
                 if (!ps.appeared && !noRecording && posterUrl != null) RemoteImage(posterUrl, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                PlayerStatus(showPlay = !overlayVisible)
-                AnimatedVisibility(overlayVisible, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-                    // Moving between the controls with the remote keeps them up.
-                    Box(Modifier.fillMaxSize().onTvFocusMoved { keepOverlay() }) {
-                        Row(
-                            Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.75f))
-                                .safeDrawingPadding().padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (fullscreen) IconButton(onClick = { fullscreen = false }) {
-                                Icon(Icons.Filled.FullscreenExit, stringResource(R.string.review_exit_full_screen), tint = Color.White)
-                            } else if (!Tv.isTv) IconButton(onClick = { nav.popBackStack() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
-                            }
-                            Column(Modifier.weight(1f, fill = false)) {
-                                Text(camName, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(timeRange, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis)
-                            }
-                            shownLabels.forEach { LabelTag(it, fontSize = 12) }
-                            Spacer(Modifier.weight(1f))
-                            if (ps.appeared) TimeLabel(fontSize = 13)
-                            ReviewedPill(isReviewed, reviewing) { markReviewed(); keepOverlay() }
-                            // A TV has nothing to share to.
-                            if (!tv) IconButton(onClick = { share(); keepOverlay() }) {
-                                if (downloading) Spinner(Color.White) else Icon(Icons.Outlined.Share, stringResource(R.string.review_share_clip), tint = Color.White)
-                            }
-                            if (isAdmin) IconButton(onClick = { confirmDelete = true; keepOverlay() }, enabled = !deleting) {
-                                if (deleting) Spinner(Color.White)
-                                else Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.review_delete), tint = Palette.status.destructive)
-                            }
+                PlayerStatus()
+                // The same full screen as every video screen. Moving between the controls with the remote keeps them up.
+                FullscreenControls(
+                    overlayVisible, exitsFullscreen = fullscreen,
+                    onExit = when {
+                        fullscreen -> ({ setFullscreen(false) })
+                        tv -> null
+                        else -> ({ nav.popBackStack(); Unit })
+                    },
+                    modifier = Modifier.onTvFocusMoved { keepOverlay() },
+                    top = {
+                        FullscreenTitle(camName, timeRange, Modifier.weight(1f, fill = false))
+                        shownLabels.forEach { LabelTag(it, fontSize = 12) }
+                        Spacer(Modifier.weight(1f))
+                        if (ps.appeared) TimeLabel(fontSize = 13)
+                        ReviewedPill(isReviewed, reviewing) { markReviewed(); keepOverlay() }
+                        // A TV has nothing to share to.
+                        if (!tv) IconButton(onClick = { share(); keepOverlay() }) {
+                            if (downloading) Spinner(Color.White) else Icon(Icons.Outlined.Share, stringResource(R.string.review_share_clip), tint = Color.White)
                         }
-                        if (canPlay) CenterControls(Modifier.align(Alignment.Center))
-                        Scrubber(onDark = true, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.7f))
-                            .navigationBarsPadding().padding(bottom = 10.dp))
-                    }
+                        if (isAdmin) IconButton(onClick = { confirmDelete = true; keepOverlay() }, enabled = !deleting) {
+                            if (deleting) Spinner(Color.White)
+                            else Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.review_delete), tint = Palette.status.destructive)
+                        }
+                    },
+                ) {
+                    ButtonRow(spread = false)
+                    SeekRow()
                 }
             } }
         } else {
-            // No title: the camera's name is the large heading under the video.
+            // The camera and the time in the top bar, as on the playback screen.
             ScreenScaffold(
-                title = "",
+                title = camName, subtitle = timeRange, compactTitle = true,
                 actions = {
                     IconButton(onClick = { openPlayback() }) { Icon(Icons.Outlined.VideoLibrary, stringResource(R.string.review_open_in_playback)) }
                     // Not disabled while loading: that would dim the spinner. share() ignores a second tap.
@@ -910,7 +897,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         media = { w, h ->
                             Column(Modifier.width(w)) {
                                 Video(Modifier.width(w).height(h).clip(RoundedCornerShape(12.dp)))
-                                Scrubber(onDark = false)
+                                ControlBar(Modifier.fillMaxWidth().padding(top = 10.dp))
                             }
                         },
                         details = { Details() },
@@ -920,7 +907,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                 } else {
                     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
                         Video(Modifier.fillMaxWidth().aspectRatio(aspect))
-                        Scrubber(onDark = false)
+                        ControlBar(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp))
                         Details()
                         Lifecycle()
                     }
@@ -944,8 +931,8 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
 
 // MARK: Small parts
 
-/** Height under the video that the media also uses: the scrubber and its times. */
-private val ScrubberReserve = 64.dp
+/** Height under the video that the media also uses: the control bar with its seek row. */
+private val ScrubberReserve = 104.dp
 
 /**
  * Tablets: the video as large as the window allows, with the details around it, as the iOS app's
@@ -1078,14 +1065,6 @@ private fun timeRangeText(start: Double, end: Double?): String {
     return L(R.string.review_time_range, day, s, Format.time(end, seconds = true))
 }
 
-/** A round translucent button over the video. */
-@Composable
-private fun RoundButton(icon: ImageVector, label: String, size: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = modifier.size(size.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape)) {
-        Icon(icon, label, Modifier.size((size * 0.55f).dp), tint = Color.White)
-    }
-}
-
 /** "Reviewed" over the full-screen video: filled while not yet reviewed, with a spinner while it is marked. */
 @Composable
 private fun ReviewedPill(reviewed: Boolean, busy: Boolean, onClick: () -> Unit) {
@@ -1098,52 +1077,6 @@ private fun ReviewedPill(reviewed: Boolean, busy: Boolean, onClick: () -> Unit) 
         if (busy) Spinner(fg, 14.dp)
         else Icon(if (reviewed) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = fg)
         Text(stringResource(R.string.review_reviewed), color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-    }
-}
-
-/**
- * The clip's track: the event's span highlighted, the playhead, and the part played. A tap or
- * drag seeks; `done` is true when the finger lifts.
- */
-@Composable
-private fun EventScrubber(
-    position: Double, duration: Double, eventStart: Double, eventEnd: Double, onDark: Boolean,
-    onScrub: (Double, Boolean) -> Unit,
-) {
-    val track = if (onDark) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
-    val accent = MaterialTheme.colorScheme.primary
-    val warning = Palette.status.warning
-    val total = max(duration, 0.1)
-    var lastX by remember { mutableFloatStateOf(0f) }
-    Canvas(
-        Modifier.fillMaxWidth().height(28.dp)
-            .pointerInput(total) {
-                detectTapGestures { o -> onScrub((o.x / size.width).coerceIn(0f, 1f) * total, true) }
-            }
-            .pointerInput(total) {
-                detectHorizontalDragGestures(
-                    onDragStart = { o -> lastX = o.x; onScrub((o.x / size.width).coerceIn(0f, 1f) * total, false) },
-                    onDragEnd = { onScrub((lastX / size.width).coerceIn(0f, 1f) * total, true) },
-                    onDragCancel = { onScrub((lastX / size.width).coerceIn(0f, 1f) * total, true) },
-                ) { change, _ ->
-                    lastX = change.position.x
-                    onScrub((lastX / size.width).coerceIn(0f, 1f) * total, false)
-                }
-            },
-    ) {
-        val w = size.width
-        val cy = size.height / 2
-        val barH = 4.dp.toPx()
-        drawRoundRect(track, Offset(0f, cy - barH / 2), Size(w, barH), CornerRadius(barH / 2))
-        val evStart = (eventStart / total).coerceIn(0.0, 1.0).toFloat()
-        // At least a sliver: in a long video a short event is under a pixel.
-        val evEnd = max(evStart + 4f / max(w, 1f), (eventEnd / total).toFloat()).coerceAtMost(1f)
-        val evH = 14.dp.toPx()
-        drawRoundRect(warning.copy(alpha = 0.28f), Offset(evStart * w, cy - evH / 2), Size(max(0f, (evEnd - evStart) * w), evH), CornerRadius(3.dp.toPx()))
-        val progress = (position / total).coerceIn(0.0, 1.0).toFloat()
-        drawRoundRect(accent, Offset(0f, cy - barH / 2), Size(progress * w, barH), CornerRadius(barH / 2))
-        drawCircle(Color.Black.copy(alpha = 0.25f), 9.dp.toPx(), Offset(progress * w, cy))
-        drawCircle(Color.White, 8.dp.toPx(), Offset(progress * w, cy))
     }
 }
 

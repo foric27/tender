@@ -47,10 +47,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -297,23 +295,22 @@ fun MotionReviewPane(
                     }
                 }
             }
-            // The same round buttons as the playback screens.
-            val size = if (wide) 56.dp else 44.dp
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 10.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OverlayButton(Icons.Filled.Replay10, stringResource(R.string.playback_back_10), size) { move(wallTime - 10) }
-                OverlayButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    stringResource(if (playing) R.string.playback_pause else R.string.playback_play), if (wide) 64.dp else 44.dp) {
-                    // At the end: start ten minutes back.
-                    if (!playing && wallTime >= rangeEnd - 5) move(rangeEnd - 600)
-                    playing = !playing
-                }
-                OverlayButton(Icons.Filled.Forward10, stringResource(R.string.playback_forward_10), size) { move(wallTime + 10) }
-                OverlayMenuButton("${rate.toInt()}x", stringResource(R.string.playback_speed), listOf(4.0, 8.0, 12.0, 16.0), rate,
-                    { "${it.toInt()}x" }, size) { rate = it }
+            // The same bar as under the video on the recording screens, without sound (previews have
+            // none) and fast by default: this runs through hours of previews.
+            ControlCard(Modifier.padding(start = if (wide) 16.dp else 12.dp, end = if (wide) 16.dp else 12.dp, bottom = 10.dp)
+                .then(if (wide) Modifier.align(Alignment.CenterHorizontally) else Modifier.fillMaxWidth())) {
+                PlaybackBarButtons(
+                    playing = playing, rate = rate.toFloat(),
+                    onSkip = { move(wallTime + it) },
+                    onTogglePlay = {
+                        // At the end: start ten minutes back.
+                        if (!playing && wallTime >= rangeEnd - 5) move(rangeEnd - 600)
+                        playing = !playing
+                    },
+                    onRate = { rate = it.toDouble() },
+                    spread = !wide, gap = false, sound = false,
+                    rates = listOf(4f, 8f, 12f, 16f), rateTitle = { "${it.toInt()}x" },
+                )
             }
         }
         Box(

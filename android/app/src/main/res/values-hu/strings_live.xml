@@ -63,7 +63,6 @@
     <string name="record">Rögzítés</string>
     <string name="ptz">PTZ</string>
     <string name="fullscreen">Teljes képernyő</string>
-    <string name="exit_fullscreen">Kilépés a teljes képernyőből</string>
     <string name="microphone_failed">A mikrofon nem használható (%1$s).</string>
     <string name="no_activity_today">Ma nem volt aktivitás</string>
     <string name="today_failed">Nem sikerült betölteni a mai aktivitást</string>

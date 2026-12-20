@@ -63,7 +63,6 @@
     <string name="record">Aufnehmen</string>
     <string name="ptz">PTZ</string>
     <string name="fullscreen">Vollbild</string>
-    <string name="exit_fullscreen">Vollbild beenden</string>
     <string name="microphone_failed">Das Mikrofon konnte nicht verwendet werden (%1$s).</string>
     <string name="no_activity_today">Heute keine Aktivität</string>
     <string name="today_failed">Die heutige Aktivität konnte nicht geladen werden</string>
