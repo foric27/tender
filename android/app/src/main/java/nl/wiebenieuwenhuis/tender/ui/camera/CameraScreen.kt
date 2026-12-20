@@ -646,11 +646,11 @@ fun CameraScreen(route: CameraRoute) {
                 // Moving between the controls with the remote keeps them up.
                 Box(Modifier.fillMaxSize().onTvFocusMoved { keepOverlay() }) {
                     if (tv) {
-                        TvCameraOverlay(conn, camera, subtitle, if (AppModel.liveLabels) objects else emptyList(),
+                        TvCameraOverlay(conn, camera, subtitle, objects,
                             nl.wiebenieuwenhuis.tender.ui.live.liveCameraOrder(conn, route.camera), ::switchTo,
                             status = {
                                 StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
-                                if (AppModel.liveLabels) Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                                Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
                             }) {
                             TvPill(stringResource(R.string.playback), Modifier.focusRequester(controlsFocus), icon = Icons.Outlined.History, large = true) {
                                 nav.navigate(PlaybackRoute(route.serverId, route.camera, startOfToday()))
@@ -707,7 +707,7 @@ fun CameraScreen(route: CameraRoute) {
                             onOpen = { streamMenuOpen = true; keepOverlay() }, onClose = { streamMenuOpen = false; keepOverlay() }) { s ->
                             pickStream(s)
                         }
-                        if (AppModel.liveLabels) Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                        Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
                         MoreMenu(Color.White)
                     }
                     Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).alpha(if (cameraOn) 1f else 0.4f),
@@ -726,7 +726,7 @@ fun CameraScreen(route: CameraRoute) {
                     }
                     Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (AppModel.liveLabels) objects.forEach { LabelIcon(it, size = 22.dp) }
+                        objects.forEach { LabelIcon(it, size = 22.dp) }
                         Spacer(Modifier.weight(1f))
                         OutlinedButton(onClick = { nav.navigate(PlaybackRoute(route.serverId, route.camera, startOfToday())) },
                             modifier = Modifier.focusRequester(controlsFocus),
@@ -988,9 +988,9 @@ private fun VideoBox(
         if (chrome && cameraOn) Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedVisibility(chipsVisible, enter = fadeIn(), exit = fadeOut()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (AppModel.liveLabels) Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                    Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
                     StatusChips(conn, camera, recordingNow, false, manualStarted)
-                    if (AppModel.liveLabels) (conn.activeObjects[camera.name] ?: emptyList()).forEach { LabelIcon(it, size = 22.dp) }
+                    (conn.activeObjects[camera.name] ?: emptyList()).forEach { LabelIcon(it, size = 22.dp) }
                 }
             }
             if (manualRecording) ManualRecordingBadge(manualStarted)
@@ -1005,8 +1005,6 @@ private fun VideoBox(
 /** "Not recording", detection or recording switched off (tap to switch on), and a running manual recording. */
 @Composable
 private fun StatusChips(conn: ServerConnection, camera: CameraConfig, recordingNow: Boolean?, manualRecording: Boolean, manualStarted: Double) {
-    // A running manual recording always shows: it is the way to see it is on.
-    if (!AppModel.liveLabels) { if (manualRecording) ManualRecordingBadge(manualStarted); return }
     if (recordingNow == false) WarningChip(stringResource(R.string.not_recording))
     if (conn.isCameraEnabled(camera)) {
         // Only an admin may switch them on again, as in Frigate.

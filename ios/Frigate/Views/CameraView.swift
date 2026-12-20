@@ -468,23 +468,21 @@ struct CameraView: View {
         .overlay(alignment: .topLeading) {
             if cameraOn {
             HStack(spacing: 6) {
-                if model.liveLabels {
-                    HStack(spacing: 6) {
-                        clock(size: 12)
-                        recBadge
-                        if let conn { SwitchedOffChips(conn: conn, camera: camera) }
-                    }
-                    .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
+                // Shown with the controls and gone with them, so no setting turns them off (the one in
+                // Live settings is for the tiles, where nothing fades).
+                HStack(spacing: 6) {
+                    clock(size: 12)
+                    recBadge
+                    if let conn { SwitchedOffChips(conn: conn, camera: camera) }
                 }
+                .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
                 // A running manual recording always shows: it is the way to see it is on.
                 manualRecordingBadge
                 // Objects being tracked, like the label beside the time in playback.
-                if model.liveLabels {
-                    HStack(spacing: 6) {
-                        ForEach(conn?.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
-                    }
-                    .fadingControls(overlayVisible)
+                HStack(spacing: 6) {
+                    ForEach(conn?.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
                 }
+                .fadingControls(overlayVisible)
             }
             .padding(10)
             }
@@ -684,12 +682,10 @@ struct CameraView: View {
                             Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                         }
                         Spacer()
-                        if model.liveLabels {
-                            recBadge
-                            SwitchedOffChips(conn: conn, camera: camera)
-                        }
+                        recBadge
+                        SwitchedOffChips(conn: conn, camera: camera)
                         streamChip.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
-                        if model.liveLabels { clock(size: 13) }
+                        clock(size: 13)
                         moreMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                     }
                     .foregroundStyle(Theme.text)
