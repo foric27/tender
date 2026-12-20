@@ -107,7 +107,12 @@ screen breaks one, it is a bug.
 - What should stay put stays put: when a list under a video scrolls, the video does not move.
 - A menu or panel the user opened does not hide by itself.
 - Nothing flickers: no menus that redraw while a video plays, no header that flashes when you
-  switch pages.
+  switch pages. A menu never reads the player's clock in its body (it is then rebuilt on every
+  frame and shakes); wrap it in `Stable` with a key that changes only when its items change.
+- Nothing jumps: a row or bar does not appear and disappear with what plays (an event starting
+  or ending). What is only there sometimes sits on the picture, such as the event's seek line.
+- Content that scrolls runs to the bottom of the screen, under the floating tab bar, and on
+  iOS 26 shrinks the tab bar while scrolling down, also in custom timelines that scroll by drag.
 - Full screen on an iPhone in portrait turns to landscape; leaving full screen returns to portrait.
 
 ## Video
@@ -115,9 +120,9 @@ screen breaks one, it is a bug.
 - Playback starts by itself; a paused video looks paused, not stuck or loading.
 - Tapping a moment or object in a timeline jumps exactly there, and scrubbing shows the same
   moment the video then plays.
-- Choices about the video itself sit at its top right, the same place on every screen: the
-  stream in live view, the quality in playback. Picture in picture sits at the bottom right, clear
-  of the playback controls. A choice that is a different thing gets its own icon (layers for the
+- Choices about the video itself (the stream in live view, the quality in playback) sit in the
+  same place on every screen: in full screen at the top right of the picture, otherwise in the
+  controls row's ⋯ menu. A choice that is a different thing gets its own icon (layers for the
   stream, HQ for the quality, as in Frigate).
 - Recordings play without sound until the sound button next to the speed turns it on, as in
   Frigate's player. The choice holds for every recording after it (playback, events, exports);
@@ -128,6 +133,27 @@ screen breaks one, it is a bug.
 - Video and everything drawn on it (chips, buttons, overlays, full-screen players) stays dark in
   the light look too: `.onPicture()` on iOS. Every other colour comes from the theme, with a light
   and a dark value; the app starts dark.
+
+## Video controls
+
+Every video screen (Live, Playback, an event, an export, motion review) uses the same controls,
+so a change to one is checked on all of them.
+
+- Outside full screen the buttons sit in one compact row under the video, never on the picture.
+  Icons only, no labels under them (the name goes in the accessibility label and the Mac's
+  tooltip). Playback order: sound, back 10 s, play/pause (the one filled accent circle),
+  forward 10 s, speed, ⋯. The row is the same height on every screen.
+- On the picture stay only what describes it: the time chip and the object icons at the top left,
+  and the event's seek line as a thin line on the bottom edge.
+- The ⋯ menu stays short: Full screen, Quality, Save (a submenu with every export and save
+  option) and Motion search. Long groups go in a submenu, never as a long flat list.
+- Full screen looks the same on every video screen (one shared overlay): leave full screen at the
+  top left, once only; the title and the video's choices along the top; at the bottom one compact
+  row of the same icons on a gradient from clear to dark, with the seek line or timeline under it.
+  No cards or boxes, no buttons stretched across the width, no column of buttons at the side.
+  The overlay hides after 4 seconds of playback and a tap brings it back.
+- Check a change to the controls on iPhone portrait and landscape, iPad and Mac, on each video
+  screen, before calling it done.
 
 ## Text
 
