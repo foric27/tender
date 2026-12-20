@@ -495,8 +495,10 @@ struct CameraView: View {
                     if let conn { SwitchedOffChips(conn: conn, camera: camera) }
                 }
                 .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
-                // A running manual recording always shows: it is the way to see it is on.
+                // A running manual recording hides with the rest: the red stop button in the
+                // controls shows it is on, and a chip left alone on the picture looks stray.
                 manualRecordingBadge
+                    .fadingControls(overlayVisible)
                 // Objects being tracked, like the label beside the time in playback.
                 HStack(spacing: 6) {
                     ForEach(conn?.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: VideoChip.height) }
