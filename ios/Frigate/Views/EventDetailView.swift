@@ -130,7 +130,14 @@ struct EventDetailView: View {
         .onChange(of: player.wantsToPlay) { _, playing in
             if !playing { withAnimation(.easeOut(duration: 0.2)) { overlayVisible = true } }
         }
-        .onDisappear { player.stop(); if fullscreen { model.immersive = false } }
+        .onDisappear {
+            player.stop()
+            if fullscreen {
+                if turnsForFullscreen { rotate(to: .portrait) } else { model.immersive = false }
+            }
+        }
+        // Turned back upright by hand: full screen on the phone ends with it.
+        .onChange(of: isLandscape) { _, landscape in if !landscape && fullscreen && turnsForFullscreen { fullscreen = false } }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen { setFullscreen(false) } }
         // Closed (iPhone Duo) in full screen: the phone's layout is full screen when held sideways.
         .onChange(of: horizontalSizeClass) { _, size in if size != .regular && fullscreen { setFullscreen(false) } }
@@ -143,14 +150,7 @@ struct EventDetailView: View {
         } bottom: {
             VStack(spacing: 0) {
                 header.padding(.top, 8)
-                if canPlay {
-                    HStack(spacing: 10) {
-                        PlaybackOverlayControls(player: player)
-                        // Over the video elsewhere; the upper half is only the picture here.
-                        if !noRecording { FullscreenButton(isOn: false) { setFullscreen(true) } }
-                    }
-                }
-                scrubber
+                controlBar
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         info
@@ -173,10 +173,10 @@ struct EventDetailView: View {
             header
             if horizontalSizeClass == .regular {
                 // iPad and Mac: video and scrubber beside the details.
-                WideDetailLayout(aspect: conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9, reserve: 64) {
+                WideDetailLayout(aspect: conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9, reserve: 104) {
                     VStack(spacing: 0) {
-                        videoPlayer.clipShape(RoundedRectangle(cornerRadius: 12))
-                        scrubber
+                        videoPlayer
+                        controlBar
                     }
                 } details: {
                     info
@@ -193,7 +193,7 @@ struct EventDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     videoPlayer
-                    scrubber
+                    controlBar
                     info
                     tiles
                     analysis
@@ -230,7 +230,7 @@ struct EventDetailView: View {
                     guard case .active = phase else { return }
                     pointerMoved()
                 }
-            playerStatus(showPlay: !overlayVisible)
+            playerStatus(showPlay: false)
             landscapeOverlay.fadingControls(overlayVisible)
         }
         .statusBarHidden(true)
@@ -252,12 +252,30 @@ struct EventDetailView: View {
         keepOverlay()
     }
 
+    /// iPhone (not half folded): full screen is the landscape view, as in playback.
+    private var turnsForFullscreen: Bool { horizontalSizeClass != .regular && !tabletop }
+
     private func setFullscreen(_ on: Bool) {
+        // The controls show on the way in, so the way back out is in view.
+        overlayVisible = true
+        if turnsForFullscreen {
+            // iPhone: turn the screen, as playback does; turning it back by hand ends it too.
+            fullscreen = on
+            rotate(to: on ? .landscapeRight : .portrait)
+            keepOverlay()
+            return
+        }
         // Mac: the window animates into full screen itself; animating the layout as well made
         // the controls jump about.
         let animation: Animation? = ProcessInfo.processInfo.isMacCatalystApp ? nil : .easeInOut(duration: 0.3)
         withAnimation(animation) { fullscreen = on; model.immersive = on }
         keepOverlay()
+    }
+
+    private func rotate(to orientation: UIInterfaceOrientationMask) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientation)) { _ in }
+        }
     }
 
     private var landscapeOverlay: some View {
@@ -326,19 +344,11 @@ struct EventDetailView: View {
             .onPicture()
             .pointerOver($pointerOnControls)
 
-            HStack(spacing: 18) {
-                OverlayButton(systemImage: "gobackward.10", size: 50, label: "Back 10 seconds") { player.skip(-10); keepOverlay() }
-                OverlayButton(systemImage: player.wantsToPlay ? "pause.fill" : "play.fill", size: 60,
-                              label: player.wantsToPlay ? "Pause" : "Play") { player.toggle(); keepOverlay() }
-                OverlayButton(systemImage: "goforward.10", size: 50, label: "Forward 10 seconds") { player.skip(10); keepOverlay() }
-            }
-            .pointerOver($pointerOnControls)
-            .opacity(noRecording || player.error != nil || player.isBuffering || player.duration == 0 ? 0 : 1)
-            .frame(maxHeight: .infinity)
+            // The buttons are in the bar at the bottom, as under the video.
+            Spacer(minLength: 0)
 
-            scrubber
-                .padding(.bottom, 10)
-                .background(Color.black.opacity(0.7).ignoresSafeArea(edges: [.bottom, .horizontal]))
+            // The card floats over the picture; no band behind it.
+            fullscreenControls
                 .onPicture()
                 .pointerOver($pointerOnControls)
                 .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
@@ -356,7 +366,10 @@ struct EventDetailView: View {
             }
             .accessibilityLabel("Back")
             .clearOfWindowControls(.leading)
-            Spacer()
+            Spacer(minLength: 8)
+            HeaderTitle(title: conn?.config?.cameras[item.camera]?.displayName ?? FrigateFormat.prettyName(item.camera),
+                        subtitle: timeRange)
+            Spacer(minLength: 8)
             // Not disabled while loading: that would dim the spinner. `download()` ignores a second tap.
             Button { Task { await download() } } label: {
                 HeaderIconLabel(systemName: "square.and.arrow.up", loading: downloading)
@@ -383,19 +396,16 @@ struct EventDetailView: View {
                     keepOverlay()
                 }
             poster
-            playerStatus(showPlay: !overlayVisible)
+            // Play and pause are in the bar under the video.
+            playerStatus(showPlay: false)
         }
         .animation(.easeOut(duration: 0.25), value: videoShowing)
         .onChange(of: player.isPlaying) { _, playing in if playing { videoAppeared = true } }
         .aspectRatio(conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .background(Color.black)
-        .overlay(alignment: .bottom) {
-            if canPlay && !tabletop {
-                PlaybackOverlayControls(player: player, large: horizontalSizeClass == .regular, onUse: keepOverlay)
-                    .fadingControls(overlayVisible, pointerOver: $pointerOnControls)
-            }
-        }
+        // Rounded beside the details (iPad, Mac).
+        .clipShape(RoundedRectangle(cornerRadius: horizontalSizeClass == .regular && !tabletop ? 12 : 0))
         // Date and time at the playhead, as on the playback screen.
         .overlay(alignment: .topLeading) {
             if videoShowing {
@@ -404,15 +414,10 @@ struct EventDetailView: View {
                     .padding(.horizontal, 8).frame(height: VideoChip.height)
                     .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
                     .onPicture()
-                    // Fades with the controls, as on the playback screen (#55).
+                    // Fades after a few seconds, as on the playback screen (#55); a tap brings it back.
                     .fadingControls(overlayVisible || tabletop)
                     .padding(10)
                     .allowsHitTesting(false)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if horizontalSizeClass == .regular && !noRecording && !tabletop {
-                FullscreenButton(isOn: false) { setFullscreen(true) }.padding(10).fadingControls(overlayVisible, pointerOver: $pointerOnControls)
             }
         }
         .onContinuousHover { phase in
@@ -478,47 +483,55 @@ struct EventDetailView: View {
             }
     }
 
-    private var scrubber: some View {
-        VStack(spacing: 6) {
-            GeometryReader { geo in
-                let w = geo.size.width
-                let total = max(player.duration, 0.1)
-                let evStart = max(0, min(1, (activityStart - origin) / total))
-                // At least a sliver: in an hour of video a short event is under a pixel.
-                let evEnd = min(1, max(evStart + 4 / max(w, 1), (activityEnd - origin) / total))
-                // Redrawn every frame while playing, so the dot glides instead of stepping.
-                TimelineView(.animation(paused: !player.isPlaying || player.isScrubbing)) { _ in
-                    let progress = min(1, player.liveTime / total)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Theme.controlBorder).frame(height: 4)
-                        RoundedRectangle(cornerRadius: 3).fill(Theme.warning.opacity(0.28))
-                            .frame(width: max(0, (evEnd - evStart) * w), height: 14)
-                            .offset(x: evStart * w)
-                        Capsule().fill(Theme.accent).frame(width: progress * w, height: 4)
-                        Circle().fill(.white).frame(width: 16, height: 16)
-                            .offset(x: progress * w - 8)
-                    }
-                }
-                .frame(height: 28)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { v in player.scrub(to: max(0, min(1, v.location.x / w)) * total) }
-                    .onEnded { v in player.endScrub(at: max(0, min(1, v.location.x / w)) * total) })
-            }
-            .frame(height: 28)
-            // The buttons sit over the video (PlaybackOverlayControls), as on the playback screen.
-            // The time of day, like Frigate: where the playhead is, and where the clip ends.
-            HStack {
-                Text(FrigateFormat.time(Date(timeIntervalSince1970: origin + player.currentTime), seconds: true)).monospacedDigit()
-                Spacer()
-                Text(FrigateFormat.time(Date(timeIntervalSince1970: origin + (player.duration > 0 ? player.duration : clipEnd - origin)), seconds: true))
-                    .monospacedDigit()
-            }
-            .font(.system(size: horizontalSizeClass == .regular ? 14 : 12))
-            .foregroundStyle(Theme.textSecondary)
+    /// Under the video: the clip's seek bar with the event marked and the time of day at both
+    /// ends (like Frigate), over the same row of buttons as playback, in one card. Always there:
+    /// an event always has its seek bar, so nothing moves.
+    private var controlBar: some View {
+        let wide = horizontalSizeClass == .regular
+        return VStack(spacing: 0) {
+            seekBar.padding(.horizontal, 10).padding(.top, 6)
+            buttonRow(spread: !wide)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .card(radius: 16)
+            .padding(.horizontal, wide ? 0 : 12)
+            .padding(.top, 10)
+    }
+
+    /// Full screen: as every full screen, the buttons in one compact row on a shade at the
+    /// bottom, the seek line under them; no card.
+    private var fullscreenControls: some View {
+        VStack(spacing: 2) {
+            buttonRow(spread: false)
+            seekBar
+        }
+        .padding(.horizontal, 12)
+        .fullscreenBottomShade()
+    }
+
+    /// The clip's start, the bar with the event on it, and its end.
+    private var seekBar: some View {
+        ClipSeekBar(player: player,
+                    leading: FrigateFormat.time(Date(timeIntervalSince1970: origin + player.currentTime), seconds: true),
+                    trailing: FrigateFormat.time(Date(timeIntervalSince1970: origin + (player.duration > 0 ? player.duration : clipEnd - origin)), seconds: true),
+                    band: (activityStart - origin, activityEnd - origin))
+            .disabled(!canPlay)
+    }
+
+    private func buttonRow(spread: Bool) -> some View {
+        PlaybackBarButtons(player: player, spread: spread) {
+            // Only into full screen: the way out is the button at the top left, and a phone held
+            // sideways is full screen already.
+            if !fullscreen && !isLandscape {
+                PlaybackBarButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Full screen", spread: spread) {
+                    setFullscreen(true)
+                }
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
+        .disabled(!canPlay)
+        .opacity(canPlay ? 1 : 0.4)
     }
 
     // MARK: Info
@@ -535,9 +548,7 @@ struct EventDetailView: View {
                     .background(Theme.control, in: RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.controlBorder, lineWidth: 1))
             }
-            Text(conn?.config?.cameras[item.camera]?.displayName ?? FrigateFormat.prettyName(item.camera))
-                .font(.system(size: 24, weight: .bold))
-            Text(timeRange).font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
+            // The camera and the time are in the top bar.
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

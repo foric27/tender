@@ -366,14 +366,16 @@ struct PlaybackView: View {
                 // The camera row takes about 90 points; in a low window it gives way, so the
                 // video and the timeline still fit.
                 let stripRoom: CGFloat = 90
-                let showsStrip = (conn?.cameras.count ?? 0) > 1 && geo.size.height - 150 - stripRoom >= 220
-                let videoHeight = min(videoWidth * 9 / 16, max(160, geo.size.height - 150 - (showsStrip ? stripRoom : 0)))
+                let showsStrip = (conn?.cameras.count ?? 0) > 1 && geo.size.height - 216 - stripRoom >= 220
+                let videoHeight = min(videoWidth * 9 / 16, max(160, geo.size.height - 216 - (showsStrip ? stripRoom : 0)))
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 10) {
                         videoPlayer
                             .frame(width: videoHeight * 16 / 9, height: videoHeight)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .frame(maxWidth: .infinity)
+                        controlBar
+                            .frame(width: videoWidth)
                         if showsStrip {
                             cameraStrip(height: 60, margin: 0)
                                 .frame(width: videoWidth)
@@ -423,6 +425,7 @@ struct PlaybackView: View {
             videoPlayer
                 .frame(width: width, height: width * 9 / 16)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            controlBar.frame(width: width)
             cameraStrip(height: 50)
             horizontalTimeline.padding(.horizontal, 16)
             SegmentedBar(options: [Tab.events, .detail], selection: $sideTab) { tabTitle($0) }
@@ -445,17 +448,8 @@ struct PlaybackView: View {
         } bottom: {
             VStack(spacing: 0) {
                 header.padding(.top, 8)
-                HStack(spacing: 10) {
-                    Spacer()
-                    PlaybackOverlayControls(player: player, togglePlay: togglePlay)
-                    // What sits on the video elsewhere; the upper half is only the picture here.
-                    qualityMenu
-                    saveMenu
-                    FullscreenButton(isOn: false) { setFullscreen(true) }
-                    Spacer()
-                }
-                .disabled(map.isEmpty)
-                .opacity(map.isEmpty ? 0.4 : 1)
+                // The same bar as under the video elsewhere.
+                controlBar.padding(.horizontal, 16).padding(.bottom, 8)
                 horizontalTimeline
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
@@ -501,10 +495,50 @@ struct PlaybackView: View {
         .card(radius: 12)
     }
 
+    /// The controls sit on the video only where there is no room under it: full screen and an
+    /// iPhone held sideways. Elsewhere they are in a bar under the video, so the picture is clear.
+    ///
+    /// Under the video: on the phone the event's seek line with a row of buttons; on iPad and the
+    /// Mac one row, with quality, saving and full screen at its end (the timeline is under it).
+    private var controlBar: some View {
+        VStack(spacing: 0) {
+            PlaybackBarButtons(player: player, spread: !isWide, togglePlay: togglePlay) {
+                if isWide {
+                    if hasSubStream {
+                        Menu { Section("Quality") { qualityItems(coverage) } } label: {
+                            PlaybackBarIcon { QualityIcon() }
+                        }
+                        .accessibilityLabel("Quality")
+                    }
+                    saveBarMenu
+                    PlaybackBarButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Full screen", spread: false) {
+                        setFullscreen(true)
+                    }
+                } else {
+                    // Looked up here and handed in: read inside, the menu would follow the
+                    // player's clock and be rebuilt (and shake) on every frame while open.
+                    let review = menuReview
+                    Stable(key: [review?.id ?? "", quality.rawValue, exporter.isWorking ? "busy" : ""]) {
+                        moreMenu(review)
+                    }
+                    .stable()
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(maxWidth: isWide ? .infinity : nil)
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .card(radius: 16)
+        .disabled(map.isEmpty)
+        .opacity(map.isEmpty ? 0.4 : 1)
+    }
+
     private var portraitBody: some View {
         VStack(spacing: 0) {
             header
             videoPlayer
+            controlBar.padding(.horizontal, 12).padding(.top, 10)
             cameraStrip(height: 50).padding(.top, 10)
             SegmentedBar(options: [Tab.events, .timeline, .detail], selection: $tab) { tabTitle($0) }
                 .padding(.horizontal, 16)
@@ -521,12 +555,14 @@ struct PlaybackView: View {
             case .detail: detailList()
             case .timeline:
                 PlaybackTimeline(dayStart: dayStart, dayEnd: dayEnd, wallTime: wallTime, motion: motion, reviews: visibleReviews,
-                                 map: map, mainMap: mainMap, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
-                                 onSelect: { play($0) },
-                                 segments: segments,
-                                 onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
-                                 onScrubEnd: { t, snap in finishScrub(at: t, snap: snap) },
-                                 onScrubCancel: { scrubTime = nil; preview.hide() })
+                                     map: map, mainMap: mainMap, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
+                                     onSelect: { play($0) },
+                                     segments: segments,
+                                     onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
+                                     onScrubEnd: { t, snap in finishScrub(at: t, snap: snap) },
+                                     onScrubCancel: { scrubTime = nil; preview.hide() })
+                // To the bottom of the screen, under the tab bar, as a list runs.
+                .ignoresSafeArea(edges: .bottom)
             }
         }
         .screenBackground()
@@ -543,25 +579,61 @@ struct PlaybackView: View {
 
     private let chunkLength: Double = 3600
 
+
     // MARK: Saving clips
 
-    /// Save button on the video: the event that is playing, or a span around the playhead.
-    private var saveMenu: some View {
-        // The event is looked up here and handed in: read inside, it would tie the menu to the
-        // player's clock, and the open menu would be rebuilt (and flicker) on every frame.
+    /// Save in the bar (iPad, full screen). Stable: it would otherwise follow the player's clock
+    /// and shake while open.
+    private var saveBarMenu: some View {
         let review = menuReview
-        return Stable(key: [review?.id ?? "", exporter.isWorking ? "busy" : ""]) { saveMenuContent(review) }.stable()
+        return Stable(key: [review?.id ?? "", exporter.isWorking ? "busy" : ""]) {
+            Menu { saveItems(review) } label: {
+                PlaybackBarIcon { Image(systemName: exporter.isWorking ? "hourglass" : "square.and.arrow.down") }
+            }
+            .disabled(exporter.isWorking)
+            .accessibilityLabel("Save video")
+        }
+        .stable()
     }
 
-    private func saveMenuContent(_ menuReview: ReviewItem?) -> some View {
+    /// The phone's ⋯ in the bar under the video: short, with saving in a submenu of its own.
+    private func moreMenu(_ review: ReviewItem?) -> some View {
         Menu {
+            Button { setFullscreen(true) } label: {
+                Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+            }
+            if hasSubStream {
+                Menu {
+                    qualityItems(coverage)
+                } label: { Label("Quality", systemImage: "slider.horizontal.3") }
+            }
+            Menu {
+                saveItems(review, search: false)
+            } label: { Label("Save", systemImage: "square.and.arrow.down") }
+            .disabled(exporter.isWorking)
+            if client?.servesMotionSearch == true {
+                motionSearchButton
+            }
+        } label: {
+            PlaybackBarIcon { Image(systemName: exporter.isWorking ? "hourglass" : "ellipsis") }
+        }
+        .accessibilityLabel("More")
+    }
+
+    private var motionSearchButton: some View {
+        Button {
+            model.push(MotionSearchRoute(serverID: route.serverID, camera: camera, start: dayStart,
+                                         end: min(dayEnd, Date().timeIntervalSince1970)))
+        } label: { Label("Motion Search", systemImage: "magnifyingglass") }
+    }
+
+    /// What can be saved: the event that plays, or a span from the playhead.
+    @ViewBuilder
+    private func saveItems(_ menuReview: ReviewItem?, search: Bool = true) -> some View {
             Button { exportSpan() } label: { Label("Export…", systemImage: "film.stack") }
             // As the Actions menu in Frigate's recording view.
-            if client?.servesMotionSearch == true {
-                Button {
-                    model.push(MotionSearchRoute(serverID: route.serverID, camera: camera, start: dayStart,
-                                                 end: min(dayEnd, Date().timeIntervalSince1970)))
-                } label: { Label("Motion Search", systemImage: "magnifyingglass") }
+            if search && client?.servesMotionSearch == true {
+                motionSearchButton
             }
             if let r = menuReview {
                 Section("\(r.labels.first.map(FrigateFormat.labelName)?.capitalizedFirst ?? L("Event")) at \(FrigateFormat.time(r.start, seconds: true))") {
@@ -599,19 +671,6 @@ struct PlaybackView: View {
                     }
                 }
             }
-        } label: {
-            Image(systemName: exporter.isWorking ? "hourglass" : "square.and.arrow.down")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                // This symbol's tray sits low in its frame (measured ~0.6 pt at this size,
-                // and the heavy tray adds to it optically); lift it to look centred.
-                .offset(y: exporter.isWorking ? 0 : -1)
-                .frame(width: 36, height: 36)
-                .background(.black.opacity(0.6), in: Circle())
-                .onPicture()
-        }
-        .disabled(exporter.isWorking)
-        .accessibilityLabel("Save video")
     }
 
     /// Clamps a range to the loaded day and to what has been recorded.
@@ -803,27 +862,8 @@ struct PlaybackView: View {
                 .overlay(alignment: .bottomLeading) { lowQualityNote.padding(.horizontal, 10).offset(y: VideoChip.height + 6) }
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if !map.isEmpty && !tabletop {
-                HStack(spacing: 8) {
-                    qualityMenu
-                    saveMenu
-                    FullscreenButton(isOn: false) { setFullscreen(true) }
-                }
-                .padding(10).fadingControls(overlayVisible, pointerOver: $pointerOnControls)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if !map.isEmpty && !tabletop {
-                // Out of the way while scrubbing, so the picture and the seek line's time show.
-                // Above the seek line, so a tap on pause does not seek.
-                PlaybackOverlayControls(player: player, large: isWide, togglePlay: togglePlay, onUse: keepOverlay)
-                    .padding(.bottom, eventSeekRange == nil ? 0 : EventSeekLine.height - 6)
-                    .animation(.easeOut(duration: 0.2), value: eventSeekRange == nil)
-                    .fadingControls(overlayVisible && scrubTime == nil, pointerOver: $pointerOnControls)
-            }
-        }
-        // The phone only: wider screens have the timeline under the video.
+        // The phone only: wider screens have the timeline under the video. Always on the video's
+        // edge, so the bar under the video keeps one height.
         .overlay(alignment: .bottom) { if !map.isEmpty && !tabletop { eventSeekLine } }
         // With a mouse (Mac, iPad with trackpad) the controls show while the pointer moves
         // over the video, like any video player; they hide again after a few seconds.
@@ -844,14 +884,7 @@ struct PlaybackView: View {
             let cov = coverage
             Stable(key: [quality.rawValue, cov?.summary("main") ?? "", cov?.summary("sub") ?? ""]) {
                 Menu {
-                    Section("Quality") {
-                        ForEach(RecordingQuality.allCases, id: \.self) { q in
-                            // A title and a second line (codec and audio, as in Frigate's menu).
-                            MenuCheck(q.title,
-                                      subtitle: q == .auto ? L("Original, low quality on a slow connection") : cov?.summary(q.rawValue),
-                                      isOn: q == quality) { setQuality(q) }
-                        }
-                    }
+                    Section("Quality") { qualityItems(cov) }
                 } label: {
                     HStack(spacing: 5) {
                         QualityIcon()
@@ -866,6 +899,16 @@ struct PlaybackView: View {
                 .accessibilityLabel("Quality")
             }
             .stable()
+        }
+    }
+
+    @ViewBuilder
+    private func qualityItems(_ cov: RecordingCoverage?) -> some View {
+        ForEach(RecordingQuality.allCases, id: \.self) { q in
+            // A title and a second line (codec and audio, as in Frigate's menu).
+            MenuCheck(q.title,
+                      subtitle: q == .auto ? L("Original, low quality on a slow connection") : cov?.summary(q.rawValue),
+                      isOn: q == quality) { setQuality(q) }
         }
     }
 
@@ -919,22 +962,6 @@ struct PlaybackView: View {
                 reloadAtPlayhead()
             }
         }
-    }
-
-    private var speedMenu: some View {
-        Menu {
-            ForEach([Float(0.5), 1, 2], id: \.self) { r in
-                MenuCheck(rateTitle(r), isOn: player.rate == r) { player.setRate(r) }
-            }
-        } label: {
-            Text(rateTitle(player.rate))
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(.black.opacity(0.6), in: Circle())
-                .onPicture()
-        }
-        .accessibilityLabel("Playback speed")
     }
 
     private func rateTitle(_ r: Float) -> String { r == 0.5 ? "½x" : "\(Int(r))x" }
@@ -1280,6 +1307,55 @@ struct PlaybackView: View {
 
 // MARK: - Timeline
 
+/// A real scroll view over the timeline on the phone, with nothing in it to see: dragging the
+/// timeline is then a scroll, so the tab bar shrinks and comes back as it does over a list (iOS
+/// only does that for a finger on a scroll view, not for a drag or a scroll set from code).
+/// Hands the movement on as points from where the finger started.
+@available(iOS 18, *)
+struct TimelineScrollSurface: View {
+    var onBegin: () -> Void
+    /// Points the content moved down since the start, as a drag's translation.
+    var onMove: (CGFloat) -> Void
+    /// The finger lifted and the scroll came to rest.
+    var onEnd: () -> Void
+    var onTap: (CGPoint) -> Void
+
+    private static let height: CGFloat = 400_000
+    @State private var position = ScrollPosition()
+    @State private var offset: CGFloat = 0
+    @State private var start: CGFloat?
+
+    var body: some View {
+        ScrollView {
+            Color.clear.frame(height: Self.height)
+        }
+        .scrollPosition($position)
+        .scrollIndicators(.hidden)
+        .contentShape(Rectangle())
+        .onTapGesture(coordinateSpace: .local) { onTap($0) }
+        .onAppear { position.scrollTo(y: Self.height / 2) }
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in
+            offset = y
+            if let start { onMove(start - y) }
+        }
+        .onScrollPhaseChange { _, phase in
+            switch phase {
+            case .tracking, .interacting:
+                if start == nil { start = offset; onBegin() }
+            case .idle:
+                if start != nil {
+                    start = nil
+                    onEnd()
+                    // Back to the middle, unseen, so the next drag has room either way.
+                    position.scrollTo(y: Self.height / 2)
+                }
+            default: break
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Vertical timeline, newest at the top, with motion as bar widths and events as tinted rows.
 /// Dragging scrubs the playhead, which sits in the vertical center.
 struct PlaybackTimeline: View {
@@ -1323,6 +1399,31 @@ struct PlaybackTimeline: View {
     @State private var scrollZoomBase: Double?
     /// A finger is on the timeline: its touch stops a running fling.
     @State private var touching = false
+    /// The time the scroll surface (phone) started from, and where it has got to.
+    @State private var surfaceBase: Double?
+    @State private var surfaceTime: Double?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// iPhone with a tab bar that shrinks (iOS 26 on): the timeline is moved by a scroll view.
+    private var scrollsForTabBar: Bool {
+        if #available(iOS 26, *) { return horizontalSizeClass == .compact }
+        return false
+    }
+
+    /// Pinch (or a trackpad pinch) zooms between the buttons' outer steps.
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .onChanged { v in
+                let base = pinchBase ?? secondsPerRow
+                if pinchBase == nil { pinchBase = base; fling.cancel() }
+                // To the nearest fine step, not any value: rows then line up with the
+                // 10 s segments and 30 s motion buckets, so the bars do not jumble.
+                let wanted = base / v.magnification
+                let step = Self.pinchSteps.min { abs(log($0 / wanted)) < abs(log($1 / wanted)) }!
+                if step != secondsPerRow { secondsPerRow = step }
+            }
+            .onEnded { _ in pinchBase = nil }
+    }
 
     /// Zoomed in far enough that rows are shorter than the activity buckets.
     private var usesSegments: Bool { secondsPerRow <= 30 && !segments.isEmpty }
@@ -1421,19 +1522,30 @@ struct PlaybackTimeline: View {
                                 onScrubEnd(released, snap)
                             }
                         })
-                    // Pinch (or a trackpad pinch) zooms between the buttons' outer steps. After the drag,
-                    // as on the horizontal timeline: placed before it, it held the drag back until release.
-                    .simultaneousGesture(MagnifyGesture()
-                        .onChanged { v in
-                            let base = pinchBase ?? secondsPerRow
-                            if pinchBase == nil { pinchBase = base; fling.cancel() }
-                            // To the nearest fine step, not any value: rows then line up with the
-                            // 10 s segments and 30 s motion buckets, so the bars do not jumble.
-                            let wanted = base / v.magnification
-                            let step = Self.pinchSteps.min { abs(log($0 / wanted)) < abs(log($1 / wanted)) }!
-                            if step != secondsPerRow { secondsPerRow = step }
-                        }
-                        .onEnded { _ in pinchBase = nil })
+                    // After the drag, as on the horizontal timeline: placed before it, it held the
+                    // drag back until release.
+                    .simultaneousGesture(pinch)
+
+                if #available(iOS 18, *), scrollsForTabBar {
+                    // Over the timeline: a scroll moves it, and its own deceleration is the fling.
+                    TimelineScrollSurface(
+                        onBegin: { fling.cancel(); surfaceBase = wallTime; surfaceTime = wallTime },
+                        onMove: { dy in
+                            guard let base = surfaceBase, pinchBase == nil else { return }
+                            let t = clamp(base + Double(dy) * secondsPerPoint)
+                            surfaceTime = t
+                            onScrub(t)
+                        },
+                        onEnd: {
+                            guard surfaceBase != nil else { return }
+                            let released = surfaceTime ?? wallTime
+                            surfaceBase = nil
+                            surfaceTime = nil
+                            onScrubEnd(released, secondsPerPoint * 24)
+                        },
+                        onTap: { p in if let r = review(at: p, size: geo.size) { onSelect(r) } })
+                    .simultaneousGesture(pinch)
+                }
 
                 // Playhead
                 HStack(spacing: 6) {
@@ -1455,6 +1567,8 @@ struct PlaybackTimeline: View {
                     zoomButton("minus.magnifyingglass", "Zoom out", enabled: canZoomOut) { zoomOut() }
                 }
                 .padding(12)
+                // On the phone the timeline runs on under the tab bar: the buttons go to the top.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: scrollsForTabBar ? .topTrailing : .bottomTrailing)
             }
         }
         .clipped()
@@ -1728,6 +1842,8 @@ extension PlaybackView {
     private func keepOverlay() { overlayToken += 1 }
 
     func setFullscreen(_ on: Bool) {
+        // The controls show on the way in, so the way back out is in view.
+        overlayVisible = true
         if !isWide {
             // iPhone: full screen is the landscape view; turn the screen for it.
             fullscreen = on
@@ -1744,23 +1860,6 @@ extension PlaybackView {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientation)) { _ in }
         }
-    }
-
-    private var eventsPanelButton: some View {
-        OverlayButton(systemImage: "list.bullet", label: "Events") {
-            withAnimation(.easeOut(duration: 0.2)) { showEventsPanel = true }
-            keepOverlay()
-        }
-    }
-
-    private var overlaySaveMenu: some View {
-        saveMenu.scaleEffect(44 / 36)
-            .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
-    }
-
-    private var overlaySpeedMenu: some View {
-        speedMenu
-            .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
     }
 
     private var landscapeOverlay: some View {
@@ -1799,81 +1898,69 @@ extension PlaybackView {
             .onPicture()
             .pointerOver($pointerOnControls)
 
-            // Middle: play controls centered, side buttons on the right.
-            ZStack {
-                HStack(spacing: 18) {
-                    OverlayButton(systemImage: "gobackward.10", size: 50, label: "Back 10 seconds") { player.skip(-10); keepOverlay() }
-                    OverlayButton(systemImage: player.wantsToPlay ? "pause.fill" : "play.fill", size: 60,
-                                  label: player.wantsToPlay ? "Pause" : "Play") { togglePlay(); keepOverlay() }
-                    OverlayButton(systemImage: "goforward.10", size: 50, label: "Forward 10 seconds") { player.skip(10); keepOverlay() }
-                }
-                .pointerOver($pointerOnControls)
-                HStack {
-                    Spacer()
-                    // One column, or two when the screen is too low for it: an iPhone on its side
-                    // with the camera row and the timeline had no room, and the top bar slid off.
-                    ViewThatFits(in: .vertical) {
-                        VStack(spacing: 12) {
-                            eventsPanelButton
-                            overlaySaveMenu
-                            overlaySpeedMenu
-                            PlaybackSoundButton(player: player, onUse: keepOverlay)
-                        }
-                        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                            GridRow {
-                                eventsPanelButton
-                                overlaySaveMenu
-                            }
-                            GridRow {
-                                overlaySpeedMenu
-                                PlaybackSoundButton(player: player, onUse: keepOverlay)
-                            }
+            // The picture stays clear: the controls are in the block at the bottom.
+            Spacer(minLength: 0)
+
+            // One block at the bottom, as low as it can be: the buttons, the other cameras in
+            // the room between them and the timeline under it, on a shade that fades in from
+            // the picture instead of a band with a hard edge.
+            VStack(spacing: 4) {
+                HStack(spacing: 8) {
+                    // The same buttons as in the bar under the video.
+                    PlaybackBarButtons(player: player, spread: false, togglePlay: togglePlay, gap: false) { EmptyView() }
+                        .disabled(map.isEmpty)
+                        .opacity(map.isEmpty ? 0.4 : 1)
+                    // The other cameras at this moment, in the room the buttons leave.
+                    Group {
+                        if (conn?.cameras.count ?? 0) > 1 {
+                            cameraStrip(height: isWide ? 40 : 32, onVideo: true, margin: 8)
+                        } else {
+                            Spacer(minLength: 0)
                         }
                     }
-                    .pointerOver($pointerOnControls)
-                    .padding(.trailing, 12)
-                }
-            }
-            .frame(maxHeight: .infinity)
-
-            // The other cameras at this moment, above the timeline.
-            cameraStrip(height: 46, onVideo: true, margin: 20)
-                .padding(.top, 8)
-                // One dark block with the timeline, so the names read on any picture.
-                .background(Color.black.opacity(0.6).ignoresSafeArea(edges: .horizontal))
-                .onPicture()
-                .pointerOver($pointerOnControls)
-
-            // Bottom: horizontal timeline. On a phone on its side it takes less height: the zoom
-            // buttons and Live sit beside it instead of under it, and the bars are lower, so
-            // less of the video is covered.
-            Group {
-                if isLandscape {
-                    HStack(spacing: 12) {
-                        VStack(spacing: 12) { overlayZoomOut; overlayZoomIn }
-                        overlayTimeline(barArea: 20)
-                        overlayLiveButton
+                    .frame(maxWidth: .infinity)
+                    PlaybackBarButton(systemImage: "list.bullet", label: "Events", spread: false) {
+                        withAnimation(.easeOut(duration: 0.2)) { showEventsPanel = true }
+                        keepOverlay()
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
-                } else {
-                    overlayTimeline(barArea: 30)
-                        .overlay(alignment: .bottom) {
-                            HStack(spacing: 16) {
-                                overlayZoomOut
-                                overlayZoomIn
-                                Spacer()
-                                overlayLiveButton
-                            }
-                            .padding(.horizontal, 12)
-                            .offset(y: 30)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 34)
+                    saveBarMenu
+                        .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                 }
+                .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
+                .padding(.horizontal, 12)
+
+                // Bottom: horizontal timeline. On a phone on its side it takes less height: the zoom
+                // buttons and Live sit beside it instead of under it, and the bars are lower, so
+                // less of the video is covered.
+                Group {
+                    if isLandscape {
+                        HStack(spacing: 12) {
+                            VStack(spacing: 12) { overlayZoomOut; overlayZoomIn }
+                            overlayTimeline(barArea: 20)
+                            overlayLiveButton
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 4)
+                    } else {
+                        overlayTimeline(barArea: 30)
+                            .overlay(alignment: .bottom) {
+                                HStack(spacing: 16) {
+                                    overlayZoomOut
+                                    overlayZoomIn
+                                    Spacer()
+                                    overlayLiveButton
+                                }
+                                .padding(.horizontal, 12)
+                                .offset(y: 30)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.bottom, 34)
+                    }
+                }
+                .foregroundStyle(Theme.textSecondary)
             }
-            .foregroundStyle(Theme.textSecondary)
-            .background(Color.black.opacity(0.6).ignoresSafeArea(edges: [.bottom, .horizontal]))
+            .padding(.top, 28)
+            .background(FullscreenShade.gradient.ignoresSafeArea(edges: [.bottom, .horizontal]))
             .onPicture()
             .pointerOver($pointerOnControls)
         }

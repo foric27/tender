@@ -425,43 +425,111 @@ struct PlayerLayerView: UIViewRepresentable {
     }
 }
 
-/// The playback controls drawn over a recording: back 10 s, play/pause, forward 10 s, the speed
-/// and the sound. Shared by the playback and event screens so both look and work the same.
-struct PlaybackOverlayControls: View {
-    let player: RecordingPlayer
-    /// Bigger on iPad and Mac, where the video is big.
-    var large = false
-    /// Play/pause; the playback screen also jumps over gaps.
-    var togglePlay: (() -> Void)? = nil
-    /// Called on every use, to keep the controls on screen a while longer.
-    var onUse: () -> Void = {}
-
+/// The speeds a recording plays at, as in Frigate's player.
+enum PlaybackRate {
     static let rates: [Float] = [0.5, 1, 2]
-    static func rateTitle(_ r: Float) -> String { r == 0.5 ? "½x" : "\(Int(r))x" }
+    static func title(_ r: Float) -> String { r == 0.5 ? "½x" : "\(Int(r))x" }
+}
+
+/// Behind the controls at the bottom of every full screen (Live, Playback, an event, an export):
+/// from clear to dark, no band with a hard edge. One value, so they look alike.
+enum FullscreenShade {
+    static let gradient = LinearGradient(stops: [.init(color: .clear, location: 0),
+                                                 .init(color: .black.opacity(0.55), location: 0.35),
+                                                 .init(color: .black.opacity(0.75), location: 1)],
+                                         startPoint: .top, endPoint: .bottom)
+}
+
+extension View {
+    /// The controls at the bottom of a full-screen recording: room above them for the shade to
+    /// fade in, and the shade behind them down to the screen's edges.
+    func fullscreenBottomShade() -> some View {
+        padding(.top, 28)
+            .background(FullscreenShade.gradient.ignoresSafeArea(edges: [.bottom, .horizontal]))
+    }
+}
+
+/// The play/pause button of the bar: the one filled accent circle.
+struct PlaybackPlayButton: View {
+    let isPlaying: Bool
+    var spread = true
+    let action: () -> Void
 
     var body: some View {
-        let size: CGFloat = large ? 56 : 44
-        HStack(spacing: large ? 16 : 10) {
-            OverlayButton(systemImage: "gobackward.10", size: size, label: "Back 10 seconds") { player.skip(-10); onUse() }
-            OverlayButton(systemImage: player.wantsToPlay ? "pause.fill" : "play.fill", size: large ? 64 : 44,
-                          label: player.wantsToPlay ? "Pause" : "Play") { (togglePlay ?? player.toggle)(); onUse() }
-            OverlayButton(systemImage: "goforward.10", size: size, label: "Forward 10 seconds") { player.skip(10); onUse() }
+        Button(action: action) {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Theme.onColor)
+                // Swapped at once: animated, the icon drifted out of its circle while the
+                // screen opened.
+                .transaction { $0.animation = nil }
+                .frame(width: 44, height: 44)
+                .background(Theme.accent, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+        .frame(maxWidth: spread ? .infinity : 60)
+    }
+}
+
+/// The controls in the bar under a recording: sound, back 10 s, play/pause, forward 10 s and the
+/// speed, then what the screen adds (saving, full screen). Shared by every recording screen
+/// (playback, an event, an export), in the bar under the video and in full screen, so they look
+/// and work the same.
+struct PlaybackBarButtons<Trailing: View>: View {
+    let player: RecordingPlayer
+    /// Phone: the buttons share the width. Wide: fixed places, what the screen adds at the end.
+    var spread = true
+    /// Play/pause; the playback screen also jumps over gaps.
+    var togglePlay: (() -> Void)? = nil
+    /// Wide: room between the buttons and `trailing`. Off when the screen fills that room itself.
+    var gap = true
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 0) {
+            PlaybackBarButton(systemImage: player.muted ? "speaker.slash" : "speaker.wave.2",
+                              label: player.muted ? "Unmute" : "Mute", spread: spread) { player.muted.toggle() }
+            PlaybackBarButton(systemImage: "gobackward.10", label: "Back 10 seconds", spread: spread) { player.skip(-10) }
+            PlaybackPlayButton(isPlaying: player.wantsToPlay, spread: spread) { (togglePlay ?? player.toggle)() }
+            PlaybackBarButton(systemImage: "goforward.10", label: "Forward 10 seconds", spread: spread) { player.skip(10) }
             Menu {
-                ForEach(Self.rates, id: \.self) { r in
-                    MenuCheck(Self.rateTitle(r), isOn: player.rate == r) { player.setRate(r); onUse() }
+                ForEach(PlaybackRate.rates, id: \.self) { r in
+                    MenuCheck(PlaybackRate.title(r), isOn: player.rate == r) { player.setRate(r) }
                 }
             } label: {
-                Text(Self.rateTitle(player.rate))
-                    .font(.system(size: large ? 16 : 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: size, height: size)
-                    .background(.black.opacity(0.6), in: Circle())
-                    .onPicture()
+                PlaybackBarIcon { Text(PlaybackRate.title(player.rate)).font(.system(size: 17, weight: .semibold)) }
             }
             .accessibilityLabel("Playback speed")
-            PlaybackSoundButton(player: player, size: size, onUse: onUse)
+            .frame(maxWidth: spread ? .infinity : 60)
+            if !spread && gap { Spacer(minLength: 24) }
+            trailing()
         }
-        .padding(large ? 16 : 10)
+    }
+}
+
+/// One look for every button in the bar: one size, weight and colour; only play stands out.
+struct PlaybackBarIcon<Icon: View>: View {
+    @ViewBuilder var icon: () -> Icon
+    var body: some View {
+        icon()
+            .font(.system(size: 21, weight: .medium))
+            .foregroundStyle(Theme.text)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+struct PlaybackBarButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    var spread = true
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { PlaybackBarIcon { Image(systemName: systemImage) } }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .frame(maxWidth: spread ? .infinity : 60)
     }
 }
 
@@ -469,6 +537,8 @@ struct PlaybackOverlayControls: View {
 /// event's start to its end (#61): the day's timeline is too coarse to find a moment in an
 /// event of a few seconds. Always a line, so it takes nothing from the picture; with the
 /// controls up it gets a knob and can be dragged, with the position in the event above it.
+/// The knob sits on the line and so reaches 7 points below the picture: put the line on a video
+/// after its clip shape, with at least that much room before what comes under it.
 struct EventSeekLine: View {
     /// Where the event starts and ends in the recording (wall-clock seconds).
     let start: Double
@@ -579,15 +649,52 @@ struct EventSeekLine: View {
     }
 }
 
-/// Turns a recording's sound on or off, like the sound button in live view.
-struct PlaybackSoundButton: View {
+/// A clip's seek bar with a time at both ends (the time of day for an event, the position for an
+/// export) and, for an event, the event marked on it. In the card under the video and in full
+/// screen on the event and export screens; playback has the thin `EventSeekLine` instead.
+struct ClipSeekBar: View {
     let player: RecordingPlayer
-    var size: CGFloat = 44
-    var onUse: () -> Void = {}
+    let leading: String
+    let trailing: String
+    /// The part to mark, in the clip's seconds.
+    var band: (Double, Double)? = nil
 
     var body: some View {
-        OverlayButton(systemImage: player.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", size: size,
-                      label: player.muted ? "Unmute" : "Mute") { player.muted.toggle(); onUse() }
+        HStack(spacing: 10) {
+            Text(leading)
+            GeometryReader { geo in
+                let w = geo.size.width
+                let total = max(player.duration, 0.1)
+                // Redrawn every frame while playing, so the dot glides instead of stepping.
+                TimelineView(.animation(paused: !player.isPlaying || player.isScrubbing)) { _ in
+                    let progress = min(1, player.liveTime / total)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.controlBorder).frame(height: 4)
+                        if let band {
+                            let from = max(0, min(1, band.0 / total))
+                            // At least a sliver: in an hour of video a short event is under a pixel.
+                            let to = min(1, max(from + 4 / max(w, 1), band.1 / total))
+                            RoundedRectangle(cornerRadius: 3).fill(Theme.warning.opacity(0.28))
+                                .frame(width: max(0, (to - from) * w), height: 14)
+                                .offset(x: from * w)
+                        }
+                        Capsule().fill(Theme.accent).frame(width: progress * w, height: 4)
+                        Circle().fill(.white).frame(width: 16, height: 16)
+                            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                            .offset(x: min(max(progress * w - 8, 0), w - 16))
+                    }
+                }
+                .frame(height: 32)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in player.scrub(to: max(0, min(1, v.location.x / w)) * total) }
+                    .onEnded { v in player.endScrub(at: max(0, min(1, v.location.x / w)) * total) })
+            }
+            .frame(height: 32)
+            Text(trailing)
+        }
+        .font(.system(size: 12, weight: .medium).monospacedDigit())
+        .foregroundStyle(Theme.textSecondary)
     }
 }
 

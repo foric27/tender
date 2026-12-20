@@ -156,31 +156,32 @@ struct MotionReviewView: View {
 
     // MARK: Controls
 
-    /// The same round buttons as the playback screens.
+    /// The same bar as under the video on the recording screens: back 10 s, play/pause, forward
+    /// 10 s and the speed (fast by default: this runs through hours of previews).
     private var controls: some View {
-        let size: CGFloat = isWide ? 56 : 44
-        return HStack(spacing: isWide ? 16 : 10) {
-            OverlayButton(systemImage: "gobackward.10", size: size, label: "Back 10 seconds") { move(to: wallTime - 10) }
-            OverlayButton(systemImage: playing ? "pause.fill" : "play.fill", size: isWide ? 64 : 44, label: playing ? "Pause" : "Play") {
+        HStack(spacing: 0) {
+            PlaybackBarButton(systemImage: "gobackward.10", label: "Back 10 seconds", spread: !isWide) { move(to: wallTime - 10) }
+            PlaybackPlayButton(isPlaying: playing, spread: !isWide) {
                 // At the end: start ten minutes back.
                 if !playing && wallTime >= rangeEnd - 5 { move(to: rangeEnd - 600) }
                 playing.toggle()
             }
-            OverlayButton(systemImage: "goforward.10", size: size, label: "Forward 10 seconds") { move(to: wallTime + 10) }
+            PlaybackBarButton(systemImage: "goforward.10", label: "Forward 10 seconds", spread: !isWide) { move(to: wallTime + 10) }
             Menu {
                 ForEach([4.0, 8, 12, 16], id: \.self) { r in
                     MenuCheck("\(Int(r))x", isOn: rate == r) { rate = r }
                 }
             } label: {
-                Text("\(Int(rate))x")
-                    .font(.system(size: isWide ? 16 : 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: size, height: size)
-                    .background(.black.opacity(0.6), in: Circle())
-                    .onPicture()
+                PlaybackBarIcon { Text("\(Int(rate))x").font(.system(size: 17, weight: .semibold)) }
             }
             .accessibilityLabel("Playback speed")
+            .frame(maxWidth: isWide ? 60 : .infinity)
         }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .card(radius: 16)
+        .padding(.horizontal, isWide ? 16 : 12)
+        .fixedSize(horizontal: isWide, vertical: false)
     }
 
     // MARK: Time
