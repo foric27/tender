@@ -110,7 +110,7 @@ screen breaks one, it is a bug.
   switch pages. A menu never reads the player's clock in its body (it is then rebuilt on every
   frame and shakes); wrap it in `Stable` with a key that changes only when its items change.
 - Nothing jumps: a row or bar does not appear and disappear with what plays (an event starting
-  or ending). What is only there sometimes sits on the picture, such as the event's seek line.
+  or ending). What is only there sometimes sits on the picture, such as Playback's event seek line.
 - Content that scrolls runs to the bottom of the screen, under the floating tab bar, and on
   iOS 26 shrinks the tab bar while scrolling down, also in custom timelines that scroll by drag.
 - Full screen on an iPhone in portrait turns to landscape; leaving full screen returns to portrait.
@@ -143,8 +143,11 @@ so a change to one is checked on all of them.
   Icons only, no labels under them (the name goes in the accessibility label and the Mac's
   tooltip). Playback order: sound, back 10 s, play/pause (the one filled accent circle),
   forward 10 s, speed, ⋯. The row is the same height on every screen.
-- On the picture stay only what describes it: the time chip and the object icons at the top left,
-  and the event's seek line as a thin line on the bottom edge.
+- On the picture stay only what describes it: the time chip and the object icons at the top left.
+- A seek line that is always there (an event, an export) is a row in the controls card, above the
+  buttons, with the position and the length. In Playback the event's seek line comes and goes with
+  the event, so it is a thin line on the picture's bottom edge instead, with its knob fully visible
+  above the controls row.
 - The ⋯ menu stays short: Full screen, Quality, Save (a submenu with every export and save
   option) and Motion search. Long groups go in a submenu, never as a long flat list.
 - Full screen looks the same on every video screen (one shared overlay): leave full screen at the
