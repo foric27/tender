@@ -142,6 +142,12 @@ struct PlaybackView: View {
     @State private var pendingReviewID: String?
     /// Wall-clock time shown on the timeline while dragging.
     @State private var scrubTime: Double?
+    /// A span being picked on the timeline to save (Frigate's "Select from timeline").
+    @State private var clipRange: ClipRange?
+    /// Playback ran when the span picking started: it pauses meanwhile and goes on after.
+    @State private var clipResume = false
+    /// The time of the handle whose frame is on screen.
+    @State private var clipEdgeTime: Double?
     @State private var exporter = ClipExporter()
     /// Low-resolution preview shown while dragging a timeline.
     @State private var preview = PreviewScrubber()
@@ -316,6 +322,8 @@ struct PlaybackView: View {
         // Again once the server is connected: opened from a link at launch, it is not yet.
         .task(id: "\(camera)|\(day.timeIntervalSince1970)|\(client == nil)|\(reloadToken)") { await load() }
         .task { await watchStalls() }
+        // Scrolling the timeline while a span is picked: the playhead's time again, not the handle's.
+        .onChange(of: scrubTime != nil) { _, on in if on { clipEdgeTime = nil } }
         .onChange(of: player.wantsToPlay) { _, playing in
             guard !playing else { return }
             // Paused: bring the controls back so it is clear the video is not stuck. Wait a
@@ -412,7 +420,7 @@ struct PlaybackView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: overlayToken) {
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, player.wantsToPlay, scrubTime == nil else { return }
+            guard !Task.isCancelled, player.wantsToPlay, scrubTime == nil, clipRange == nil else { return }
             if menuOpen || MenuPresence.isShowing { menuOpen = false; overlayToken += 1; return }
             if pointerOnControls { overlayToken += 1; return }
             withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
@@ -472,7 +480,9 @@ struct PlaybackView: View {
                                    onInteract: {},
                                    onScrubCancel: { scrubTime = nil; preview.hide() },
                                    onSelect: { play($0) },
-                                   scale: $timelineScale)
+                                   scale: $timelineScale,
+                                   clipRange: clipRange == nil ? nil : $clipRange, clipBounds: clipBounds,
+                                   onClipMove: showClipEdge, onClipEnd: {})
                     .padding(.top, 6)
                 Rectangle().fill(Theme.accent).frame(width: 2, height: 74).allowsHitTesting(false)
             }
@@ -500,7 +510,25 @@ struct PlaybackView: View {
     ///
     /// Under the video: on the phone the event's seek line with a row of buttons; on iPad and the
     /// Mac one row, with quality, saving and full screen at its end (the timeline is under it).
+    /// The buttons under the video, or while a span is picked the bar that saves it.
+    @ViewBuilder
     private var controlBar: some View {
+        if let r = clipRange {
+            clipRangeBar(r)
+        } else {
+            playbackButtons
+        }
+    }
+
+    private func clipRangeBar(_ r: ClipRange, onVideo: Bool = false) -> some View {
+        ClipRangeBar(range: r, busy: exporter.isWorking, onVideo: onVideo,
+                     onCancel: { endClipRange() },
+                     onSaveLocal: { save(r.start, r.end); endClipRange() },
+                     onSaveToFrigate: { exportSpan(r.start, r.end); endClipRange() },
+                     onShare: { shareClip(r.start, r.end); endClipRange() })
+    }
+
+    private var playbackButtons: some View {
         VStack(spacing: 0) {
             PlaybackBarButtons(player: player, spread: !isWide, togglePlay: togglePlay) {
                 if isWide {
@@ -560,7 +588,9 @@ struct PlaybackView: View {
                                      segments: segments,
                                      onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
                                      onScrubEnd: { t, snap in finishScrub(at: t, snap: snap) },
-                                     onScrubCancel: { scrubTime = nil; preview.hide() })
+                                     onScrubCancel: { scrubTime = nil; preview.hide() },
+                                     clipRange: clipRange == nil ? nil : $clipRange, clipBounds: clipBounds,
+                                     onClipMove: showClipEdge, onClipEnd: {})
                 // To the bottom of the screen, under the tab bar, as a list runs.
                 .ignoresSafeArea(edges: .bottom)
             }
@@ -570,7 +600,7 @@ struct PlaybackView: View {
         .task(id: overlayToken) {
             // Hide the video controls after 4 seconds of playback without touches.
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, player.wantsToPlay, scrubTime == nil else { return }
+            guard !Task.isCancelled, player.wantsToPlay, scrubTime == nil, clipRange == nil else { return }
             if menuOpen || MenuPresence.isShowing { menuOpen = false; overlayToken += 1; return }
             if pointerOnControls { overlayToken += 1; return }
             withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
@@ -630,25 +660,28 @@ struct PlaybackView: View {
     /// What can be saved: the event that plays, or a span from the playhead.
     @ViewBuilder
     private func saveItems(_ menuReview: ReviewItem?, search: Bool = true) -> some View {
-            Button { exportSpan() } label: { Label("Export…", systemImage: "film.stack") }
+            // A start and an end on the timeline, as Frigate's "Select from timeline"; saving to
+            // Frigate then opens the Export dialog, with several cameras too.
+            Button { startClipRange() } label: { Label("Export…", systemImage: "timeline.selection") }
             // As the Actions menu in Frigate's recording view.
             if search && client?.servesMotionSearch == true {
                 motionSearchButton
             }
             if let r = menuReview {
+                // The header names the event: the items themselves short.
                 Section("\(r.labels.first.map(FrigateFormat.labelName)?.capitalizedFirst ?? L("Event")) at \(FrigateFormat.time(r.start, seconds: true))") {
                     Button { save(r.startTime - 3, (r.endTime ?? Date().timeIntervalSince1970) + 3) } label: {
-                        Label(LocalSave.toFiles ? L("Save event as file…") : L("Save event to Photos"), systemImage: LocalSave.icon)
+                        Label(LocalSave.title, systemImage: LocalSave.icon)
                     }
                     Button { saveToFrigate(r.startTime - 3, (r.endTime ?? Date().timeIntervalSince1970) + 3, label: r.labels.first) } label: {
-                        Label("Save event to Frigate", systemImage: "externaldrive")
+                        Label("Save to Frigate", systemImage: "externaldrive")
                     }
                     Button { shareClip(r.startTime - 3, (r.endTime ?? Date().timeIntervalSince1970) + 3) } label: {
-                        Label("Share event", systemImage: "square.and.arrow.up")
+                        Label("Share", systemImage: "square.and.arrow.up")
                     }
                     if conn?.isAdmin == true {
                         Button(role: .destructive) { deletingReview = r } label: {
-                            DestructiveMenuLabel(title: "Delete event")
+                            DestructiveMenuLabel(title: "Delete")
                         }
                     }
                 }
@@ -657,20 +690,52 @@ struct PlaybackView: View {
                 Button { savePicture() } label: {
                     Label(LocalSave.toFiles ? L("Save picture as file…") : L("Save picture to Photos"), systemImage: "camera")
                 }
-                ForEach([30.0, 60, 300], id: \.self) { secs in
-                    Menu {
-                        Button { save(wallTime - secs / 2, wallTime + secs / 2) } label: {
-                            Label(LocalSave.toFiles ? L("As file…") : L("To Photos"), systemImage: LocalSave.icon)
-                        }
-                        Button { saveToFrigate(wallTime - secs / 2, wallTime + secs / 2) } label: {
-                            Label("To Frigate's exports", systemImage: "externaldrive")
-                        }
-                    } label: {
-                        Label(secs < 60 ? L("Save \(Int(secs)) seconds") : L("Save \(Int(secs / 60)) minutes"),
-                              systemImage: "film")
-                    }
-                }
             }
+    }
+
+    /// What the handles may cover: the loaded day, up to now.
+    private var clipBounds: ClosedRange<Double> {
+        dayStart...max(dayStart + ClipRange.minimum, min(dayEnd, Date().timeIntervalSince1970))
+    }
+
+    /// Starts picking a span: the event that plays, else a minute around the playhead. On the
+    /// phone the timeline tab comes up, where the handles are.
+    private func startClipRange() {
+        let b = clipBounds
+        let now = Date().timeIntervalSince1970
+        var s: Double, e: Double
+        if let r = currentReview {
+            (s, e) = (r.startTime - 3, (r.endTime ?? now) + 3)
+        } else {
+            (s, e) = (wallTime - 30, wallTime + 30)
+        }
+        s = max(s, b.lowerBound)
+        e = min(e, b.upperBound)
+        if e - s < ClipRange.minimum { s = max(b.lowerBound, e - 60) }
+        // Paused while picking: the timeline then stands still under the handles, and the
+        // picture can show the frame at the handle being moved.
+        clipResume = player.wantsToPlay
+        player.pause()
+        withAnimation(.easeOut(duration: 0.2)) {
+            clipRange = ClipRange(start: s, end: max(e, s + ClipRange.minimum))
+            if !isWide && !isLandscape { tab = .timeline }
+        }
+        keepOverlay()
+    }
+
+    private func endClipRange() {
+        preview.hide()
+        clipEdgeTime = nil
+        withAnimation(.easeOut(duration: 0.2)) { clipRange = nil }
+        if clipResume { clipResume = false; player.play() }
+    }
+
+    /// A handle is moving: the video shows the frame at its time, and keeps it after the finger
+    /// lifts, until the span is saved or cancelled.
+    private func showClipEdge(_ t: Double) {
+        clipEdgeTime = t
+        preview.show(t - annotationOffset)
+        keepOverlay()
     }
 
     /// Clamps a range to the loaded day and to what has been recorded.
@@ -709,15 +774,11 @@ struct PlaybackView: View {
         saveRequest = SaveToFrigateRequest(client: client, camera: camera, start: s, end: e, name: name, isAdmin: conn?.isAdmin ?? false)
     }
 
-    /// Frigate's Export dialog: a span of choice, from this camera or several.
-    private func exportSpan() {
+    /// Frigate's Export dialog for the span picked on the timeline: from this camera or several,
+    /// with the span still to fine-tune.
+    private func exportSpan(_ start: Double, _ end: Double) {
         guard let client else { return }
-        let (s, e): (Double, Double)
-        if let r = currentReview {
-            (s, e) = clampRange(r.startTime - 3, (r.endTime ?? Date().timeIntervalSince1970) + 3)
-        } else {
-            (s, e) = clampRange(wallTime - 30, wallTime + 30)
-        }
+        let (s, e) = clampRange(start, end)
         let name = ClipExporter.exportName(camera: camera, displayName: conn?.config?.cameras[camera]?.displayName, start: s,
                                            label: currentReview?.labels.first)
         var cams = conn?.config?.orderedCameras ?? []
@@ -1165,7 +1226,9 @@ struct PlaybackView: View {
             if !player.wantsToPlay && !map.isEmpty {
                 Image(systemName: "pause.fill").font(.system(size: 10, weight: .bold))
             }
-            Text("\(FrigateFormat.dayTitle(Date(timeIntervalSince1970: wallTime))) · \(FrigateFormat.time(Date(timeIntervalSince1970: wallTime), seconds: true))")
+            // The frame of a span's handle is on screen: its time, not the playhead's.
+            let shown = clipEdgeTime ?? wallTime
+            Text("\(FrigateFormat.dayTitle(Date(timeIntervalSince1970: shown))) · \(FrigateFormat.time(Date(timeIntervalSince1970: shown), seconds: true))")
         }
     }
 
@@ -1385,6 +1448,11 @@ struct PlaybackTimeline: View {
     /// Narrow column without events (motion review on the phone): no event strip, the bars
     /// use the full width right of the labels, and a short time on the playhead.
     var compact = false
+    /// A span being picked to save: drawn as a band with handles.
+    var clipRange: Binding<ClipRange?>? = nil
+    var clipBounds: ClosedRange<Double> = 0...0
+    var onClipMove: (Double) -> Void = { _ in }
+    var onClipEnd: () -> Void = {}
 
     /// Seconds per row: the zoom, set by the buttons, by pinching (trackpad on the Mac) or by
     /// scrolling sideways or with ⌘ or ⌃ held (a mouse wheel), as Frigate's ⌃-scroll. Kept
@@ -1402,6 +1470,8 @@ struct PlaybackTimeline: View {
     /// The time the scroll surface (phone) started from, and where it has got to.
     @State private var surfaceBase: Double?
     @State private var surfaceTime: Double?
+    /// The zoom before picking a span zoomed in on it; back when done.
+    @State private var zoomBeforeClip: Double?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// iPhone with a tab bar that shrinks (iOS 26 on): the timeline is moved by a scroll view.
@@ -1547,6 +1617,14 @@ struct PlaybackTimeline: View {
                     .simultaneousGesture(pinch)
                 }
 
+                if let clipRange {
+                    ClipRangeOverlay(range: clipRange, bounds: clipBounds, vertical: true,
+                                     position: { geo.size.height / 2 + CGFloat((wallTime - $0) / secondsPerPoint) },
+                                     // Newest on top: dragging down is earlier.
+                                     seconds: { -Double($0) * secondsPerPoint },
+                                     onMove: onClipMove, onEnd: onClipEnd, crossInset: gutter)
+                }
+
                 // Playhead
                 HStack(spacing: 6) {
                     Rectangle().fill(Theme.accent).frame(height: 2)
@@ -1572,8 +1650,23 @@ struct PlaybackTimeline: View {
             }
         }
         .clipped()
-
+        // Picking a span: zoom in until it takes about a third of the height, so its handles
+        // can be told apart; the old zoom comes back after.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .onChange(of: clipRange?.wrappedValue != nil, initial: true) { _, active in
+            if active, let r = clipRange?.wrappedValue {
+                zoomBeforeClip = secondsPerRow
+                let wanted = r.duration / Double(max(height, 200) * 0.35) * Double(rowHeight)
+                let step = Self.pinchSteps.last { $0 <= wanted } ?? Self.pinchSteps.first!
+                if step < secondsPerRow { withAnimation(.easeOut(duration: 0.2)) { secondsPerRow = step } }
+            } else if let z = zoomBeforeClip {
+                zoomBeforeClip = nil
+                withAnimation(.easeOut(duration: 0.2)) { secondsPerRow = z }
+            }
+        }
     }
+
+    @State private var height: CGFloat = 0
 
     private func clamp(_ t: Double) -> Double { min(max(t, dayStart), dayEnd) }
 
@@ -1822,7 +1915,7 @@ extension PlaybackView {
         .task(id: overlayToken) {
             // Auto-hide while playing.
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, player.wantsToPlay, !showEventsPanel, scrubTime == nil else { return }
+            guard !Task.isCancelled, player.wantsToPlay, !showEventsPanel, scrubTime == nil, clipRange == nil else { return }
             // Keep the overlay while one of its menus is open; check again later.
             if menuOpen || MenuPresence.isShowing { menuOpen = false; overlayToken += 1; return }
             if pointerOnControls { overlayToken += 1; return }
@@ -1905,6 +1998,10 @@ extension PlaybackView {
             // the room between them and the timeline under it, on a shade that fades in from
             // the picture instead of a band with a hard edge.
             VStack(spacing: 4) {
+                if let r = clipRange {
+                    clipRangeBar(r, onVideo: true)
+                        .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
+                } else {
                 HStack(spacing: 8) {
                     // The same buttons as in the bar under the video.
                     PlaybackBarButtons(player: player, spread: false, togglePlay: togglePlay, gap: false) { EmptyView() }
@@ -1928,6 +2025,7 @@ extension PlaybackView {
                 }
                 .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
                 .padding(.horizontal, 12)
+                }
 
                 // Bottom: horizontal timeline. On a phone on its side it takes less height: the zoom
                 // buttons and Live sit beside it instead of under it, and the bars are lower, so
@@ -1980,7 +2078,9 @@ extension PlaybackView {
                                onScrubCancel: { scrubTime = nil; preview.hide() },
                                onSelect: { play($0); keepOverlay() },
                                scale: $timelineScale,
-                               barArea: barArea)
+                               barArea: barArea,
+                               clipRange: clipRange == nil ? nil : $clipRange, clipBounds: clipBounds,
+                               onClipMove: showClipEdge, onClipEnd: {})
                 .padding(.top, 6)
             Rectangle().fill(Theme.accent).frame(width: 2, height: HorizontalTimeline.height(barArea: barArea)).allowsHitTesting(false)
         }

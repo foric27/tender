@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -122,6 +121,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -205,9 +207,10 @@ fun PlaybackScreen(route: PlaybackRoute) {
         delay(800)
         if (!player.wantsToPlay) { state.overlayVisible = true; state.keepOverlay() }
     }
-    LaunchedEffect(state.overlayToken, player.wantsToPlay, state.overlayVisible, state.scrubTime != null, state.showEventsPanel, state.menusOpen) {
+    LaunchedEffect(state.overlayToken, player.wantsToPlay, state.overlayVisible, state.scrubTime != null, state.showEventsPanel, state.menusOpen, state.clipRange != null) {
         // Hide the video controls after 4 seconds of playback without touches.
-        if (!state.overlayVisible || !player.wantsToPlay || state.scrubTime != null || state.showEventsPanel || state.menusOpen > 0) return@LaunchedEffect
+        if (!state.overlayVisible || !player.wantsToPlay || state.scrubTime != null || state.showEventsPanel || state.menusOpen > 0 ||
+            state.clipRange != null) return@LaunchedEffect
         delay(4000)
         state.overlayVisible = false
     }
@@ -271,12 +274,11 @@ fun PlaybackScreen(route: PlaybackRoute) {
             val c = state.client
             if (c != null) AppModel.scope.launch { exporter.savePicture(c, state.camera, t) }
         },
-        exportSpan = {
+        exportSpan = { s, e ->
             val c = state.client
             if (c != null) {
                 val r = state.currentReview
-                val (a, b) = if (r != null) state.clampRange(r.startTime - 3, (r.endTime ?: nowSeconds()) + 3)
-                else state.clampRange(state.wallTime - 30, state.wallTime + 30)
+                val (a, b) = state.clampRange(s, e)
                 val cams = (state.conn?.cameras ?: emptyList()).toMutableList()
                 if (cams.none { it.name == state.camera }) state.cameraConfig?.let { cams.add(0, it) }
                 saveRequest = SaveToFrigateRequest(c, state.camera, a, b,
@@ -377,7 +379,8 @@ internal class PlaybackActions(
     val share: (Double, Double) -> Unit,
     /** The recording's frame at a moment, to the gallery. */
     val savePicture: (Double) -> Unit,
-    val exportSpan: () -> Unit,
+    /** Frigate's Export dialog for a span: from this camera or several, the span still to fine-tune. */
+    val exportSpan: (Double, Double) -> Unit,
     /** Frigate's Motion Search, when the server has it. */
     val motionSearch: (() -> Unit)?,
     val delete: (ReviewItem) -> Unit,
@@ -495,6 +498,8 @@ private fun PortraitBody(state: PlaybackState, exporter: ClipExporter, actions: 
                     onScrubCancel = state::cancelScrub, mainMap = state.mainMap,
                     // Under the navigation bar the buttons would be hard to reach: at the top.
                     zoomButtonsAtTop = true,
+                    clipRange = state.clipRange, onClipChange = { state.clipRange = it }, clipBounds = state.clipBounds,
+                    onClipMove = state::showClipEdge,
                 )
             }
         }
@@ -548,7 +553,20 @@ private fun TimelineCard(state: PlaybackState) {
 /** The horizontal timeline with the playhead line over its middle. */
 @Composable
 private fun PlayheadTimeline(state: PlaybackState, onVideo: Boolean, barArea: Dp = 30.dp, onUse: () -> Unit) {
-    Box(contentAlignment = Alignment.TopCenter) {
+    val density = LocalDensity.current.density
+    var width by remember { mutableFloatStateOf(0f) }
+    // Zoomed in while a span is picked, so its handles are far enough apart to take hold of; the
+    // zoom from before comes back after.
+    var zoomBeforeClip by remember { mutableStateOf<Double?>(null) }
+    val clip = state.clipRange
+    LaunchedEffect(clip != null, width > 0) {
+        if (clip != null) {
+            if (width <= 0 || zoomBeforeClip != null) return@LaunchedEffect
+            val wanted = (clip.duration / (width / density * 0.35)).coerceIn(HorizontalTimelineScale.MIN, HorizontalTimelineScale.MAX)
+            if (wanted < state.timelineScale) { zoomBeforeClip = state.timelineScale; state.timelineScale = wanted }
+        } else zoomBeforeClip?.let { state.timelineScale = it; zoomBeforeClip = null }
+    }
+    Box(Modifier.onSizeChanged { width = it.width.toFloat() }, contentAlignment = Alignment.TopCenter) {
         HorizontalTimeline(
             state.dayStart, state.dayEnd, { state.wallTime }, state.motion, state.visibleReviews, state.map,
             scale = state.timelineScale, onScaleChange = { state.timelineScale = it },
@@ -560,6 +578,12 @@ private fun PlayheadTimeline(state: PlaybackState, onVideo: Boolean, barArea: Dp
             barArea = barArea,
         )
         Box(Modifier.width(2.dp).height(barArea + 44.dp).background(MaterialTheme.colorScheme.primary))
+        clip?.let { r ->
+            ClipRangeOverlay(r, { state.clipRange = it }, state.clipBounds, vertical = false,
+                fromCenter = { t -> ((t - state.wallTime) / (state.timelineScale / density)).toFloat() },
+                secondsPerPx = { state.timelineScale / density },
+                modifier = Modifier.matchParentSize().padding(top = 6.dp), onMove = state::showClipEdge)
+        }
     }
 }
 
@@ -614,6 +638,11 @@ private fun VideoArea(state: PlaybackState, large: Boolean, modifier: Modifier, 
 @Composable
 private fun ControlBar(state: PlaybackState, exporter: ClipExporter, actions: PlaybackActions, wide: Boolean, modifier: Modifier) {
     val enabled = !state.map.isEmpty
+    val clip = state.clipRange
+    if (clip != null) {
+        ControlCard(modifier) { SpanBar(state, exporter, actions, clip, onVideo = false) }
+        return
+    }
     ControlCard(modifier) {
         PlaybackBarButtons(state.player, spread = !wide, enabled = enabled, togglePlay = state::togglePlay, onUse = state::keepOverlay,
             onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- }) {
@@ -628,6 +657,17 @@ private fun ControlBar(state: PlaybackState, exporter: ClipExporter, actions: Pl
             }
         }
     }
+}
+
+/** The bar while a span is picked: Cancel, the span, and Save to the gallery, to Frigate or to share. */
+@Composable
+private fun SpanBar(state: PlaybackState, exporter: ClipExporter, actions: PlaybackActions, r: ClipRange, onVideo: Boolean) {
+    ClipRangeBar(r, busy = exporter.isWorking, onCancel = state::endClipRange,
+        onSaveLocal = { actions.saveToGallery(r.start, r.end); state.endClipRange() },
+        onSaveToFrigate = { actions.exportSpan(r.start, r.end); state.endClipRange() },
+        onShare = { actions.share(r.start, r.end); state.endClipRange() },
+        modifier = Modifier.fillMaxWidth(), onVideo = onVideo,
+        onMenuOpen = { state.menusOpen++; state.keepOverlay() }, onMenuClose = { state.menusOpen--; state.keepOverlay() })
 }
 
 /**
@@ -686,7 +726,8 @@ private fun GapPlaceholder(state: PlaybackState) {
 /** Date and time at the playhead, with a pause icon while playback is paused. */
 @Composable
 private fun TimeLabel(state: PlaybackState, modifier: Modifier, fontSize: Int) {
-    val t = state.wallTime
+    // The frame of a span's handle is on screen: its time, not the playhead's.
+    val t = state.clipEdgeTime ?: state.wallTime
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (!state.player.wantsToPlay && !state.map.isEmpty) {
             Icon(Icons.Filled.Pause, null, Modifier.size(12.dp), tint = Color.White)
@@ -771,54 +812,45 @@ private fun LowQualityNote(state: PlaybackState) {
 private class SaveMenuState {
     var review by mutableStateOf<ReviewItem?>(null)
     var at by mutableDoubleStateOf(0.0)
-    var span by mutableStateOf<Double?>(null)
 
-    fun open(state: PlaybackState) { review = state.menuReview; at = state.wallTime; span = null }
+    fun open(state: PlaybackState) { review = state.menuReview; at = state.wallTime }
 }
 
 /** Saving: the event that is playing, or a span around the playhead. `search`: Motion Search too. */
 @Composable
-private fun SaveMenuItems(state: PlaybackState, actions: PlaybackActions, menu: SaveMenuState, search: Boolean, close: () -> Unit) {
+private fun SaveMenuItems(state: PlaybackState, actions: PlaybackActions, menu: SaveMenuState, search: Boolean, showTimeline: Boolean, close: () -> Unit) {
     val at = menu.at
-    val s = menu.span
-    if (s != null) {
-        MenuHeader(spanTitle(s))
-        if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
-            onClick = { close(); actions.saveToGallery(at - s / 2, at + s / 2) })
-        DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_frigate_exports)) }, leadingIcon = { Icon(Icons.Outlined.Storage, null) },
-            onClick = { close(); actions.saveToFrigate(at - s / 2, at + s / 2, null) })
-        return
-    }
+    // A start and an end on the timeline, as Frigate's "Select from timeline"; saving to Frigate
+    // then opens the Export dialog, with several cameras too. A TV has no handles to drag: the
+    // dialog straight away.
     DropdownMenuItem(text = { Text(stringResource(R.string.playback_export_ellipsis)) }, leadingIcon = { Icon(Icons.Outlined.VideoLibrary, null) },
-        onClick = { close(); actions.exportSpan() })
+        onClick = {
+            close()
+            if (Tv.isTv) { val (a, b) = state.defaultClipSpan(); actions.exportSpan(a, b) }
+            else { state.startClipRange(); if (showTimeline) state.tab = PlaybackState.Tab.Timeline }
+        })
     // As the Actions menu in Frigate's recording view.
     if (search) actions.motionSearch?.let { MotionSearchItem(it, close) }
     menu.review?.let { r ->
         val end = (r.endTime ?: nowSeconds()) + 3
         HorizontalDivider()
+        // The header names the event: the items themselves short.
         MenuHeader(eventTitle(r))
         // A TV has no gallery and nothing to share to: only Frigate's exports there.
-        if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_event_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
+        if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
             onClick = { close(); actions.saveToGallery(r.startTime - 3, end) })
-        DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_event_frigate)) }, leadingIcon = { Icon(Icons.Outlined.Storage, null) },
+        DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_to_frigate)) }, leadingIcon = { Icon(Icons.Outlined.Storage, null) },
             onClick = { close(); actions.saveToFrigate(r.startTime - 3, end, r.labels.firstOrNull()) })
-        if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_share_event)) }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
+        if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.review_share)) }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
             onClick = { close(); actions.share(r.startTime - 3, end) })
         if (state.conn?.isAdmin != false) {
-            DestructiveMenuItem(stringResource(R.string.playback_delete_event), Icons.Outlined.Delete) { close(); actions.delete(r) }
+            DestructiveMenuItem(stringResource(R.string.delete), Icons.Outlined.Delete) { close(); actions.delete(r) }
         }
     }
     HorizontalDivider()
     MenuHeader(stringResource(R.string.playback_from_playhead))
     if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_save_picture_gallery)) }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) },
         onClick = { close(); actions.savePicture(at) })
-    for (secs in listOf(30.0, 60.0, 300.0)) {
-        // On a TV the only choice is Frigate's exports: straight there.
-        if (Tv.isTv) DropdownMenuItem(text = { Text(spanTitle(secs)) }, leadingIcon = { Icon(Icons.Outlined.Movie, null) },
-            onClick = { close(); actions.saveToFrigate(at - secs / 2, at + secs / 2, null) })
-        else DropdownMenuItem(text = { Text(spanTitle(secs)) }, leadingIcon = { Icon(Icons.Outlined.Movie, null) },
-            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }, onClick = { menu.span = secs })
-    }
 }
 
 @Composable
@@ -833,9 +865,9 @@ private fun RowScope.SaveBarMenu(state: PlaybackState, exporter: ClipExporter, a
     val menu = remember { SaveMenuState() }
     BarMenuButton(stringResource(R.string.playback_save_video), spread, enabled = enabled && !exporter.isWorking,
         onOpen = { menu.open(state); state.menusOpen++; state.keepOverlay() },
-        onClose = { menu.span = null; state.menusOpen--; state.keepOverlay() },
+        onClose = { state.menusOpen--; state.keepOverlay() },
         label = { BarIcon(Icons.Filled.Download, busy = exporter.isWorking) }) { close ->
-        SaveMenuItems(state, actions, menu, search = true, close)
+        SaveMenuItems(state, actions, menu, search = true, showTimeline = false, close)
     }
 }
 
@@ -851,7 +883,7 @@ private fun RowScope.MoreBarMenu(state: PlaybackState, exporter: ClipExporter, a
     var page by remember { mutableStateOf(MorePage.Main) }
     BarMenuButton(stringResource(R.string.more), spread = true, enabled = enabled,
         onOpen = { page = MorePage.Main; save.open(state); state.menusOpen++; state.keepOverlay() },
-        onClose = { save.span = null; state.menusOpen--; state.keepOverlay() },
+        onClose = { state.menusOpen--; state.keepOverlay() },
         label = { BarIcon(Icons.Filled.MoreHoriz, busy = exporter.isWorking) }) { close ->
         when (page) {
             MorePage.Main -> {
@@ -867,9 +899,10 @@ private fun RowScope.MoreBarMenu(state: PlaybackState, exporter: ClipExporter, a
                 QualityMenuItems(state, close)
             }
             MorePage.Save -> {
-                PageBackItem(stringResource(R.string.save)) { if (save.span != null) save.span = null else page = MorePage.Main }
+                PageBackItem(stringResource(R.string.save)) { page = MorePage.Main }
                 HorizontalDivider()
-                SaveMenuItems(state, actions, save, search = false, close)
+                // The phone held upright: the timeline is a tab, opened for the handles.
+                SaveMenuItems(state, actions, save, search = false, showTimeline = true, close)
             }
         }
     }
@@ -898,11 +931,6 @@ private fun PageBackItem(title: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(title, fontWeight = FontWeight.SemiBold) },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.back)) }, onClick = onClick)
 }
-
-@Composable
-private fun spanTitle(secs: Double): String =
-    if (secs < 60) stringResource(R.string.playback_save_seconds, secs.toInt())
-    else pluralStringResource(R.plurals.playback_save_minutes, (secs / 60).toInt(), (secs / 60).toInt())
 
 @Composable
 private fun MenuHeader(text: String) {
@@ -1150,7 +1178,10 @@ private fun TvPlaybackBody(state: PlaybackState, actions: PlaybackActions, openE
                                 }
                             }
                         }
-                        if (!state.map.isEmpty) TvPill(stringResource(R.string.playback_save_to_frigate), icon = Icons.Outlined.Save) { actions.exportSpan() }
+                        if (!state.map.isEmpty) TvPill(stringResource(R.string.playback_save_to_frigate), icon = Icons.Outlined.Save) {
+                            val (a, b) = state.defaultClipSpan()
+                            actions.exportSpan(a, b)
+                        }
                         Spacer(Modifier.weight(1f))
                         Text(stringResource(R.string.tv_playback_hint), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         TvPill(stringResource(R.string.tab_live), icon = Icons.Filled.Videocam) { actions.openLive() }
@@ -1198,7 +1229,9 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
             middle = { Box(Modifier.align(Alignment.TopStart).padding(10.dp)) { LowQualityNote(state) } },
         ) {
             // The buttons, with the other cameras at this moment in the room they leave.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val clip = state.clipRange
+            if (clip != null) SpanBar(state, exporter, actions, clip, onVideo = true)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlaybackBarButtons(player, spread = false, gap = false, enabled = !state.map.isEmpty, togglePlay = state::togglePlay,
                     playModifier = Modifier.focusRequester(state.controlsFocus), onUse = state::keepOverlay,
                     onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- })

@@ -182,6 +182,7 @@ class PlaybackState(
 
     fun scrub(t: Double) {
         heldTime = null
+        clipEdgeTime = null
         scrubTime = t
         preview.show(t - annotationOffset)
     }
@@ -475,6 +476,49 @@ class PlaybackState(
     }
 
     /** Clamps a range to the loaded day and to what has been recorded. */
+    // MARK: Picking a span to save
+
+    /** A span being picked on the timeline to save (Frigate's "Select from timeline"). */
+    var clipRange by mutableStateOf<ClipRange?>(null)
+    /** The time of the handle whose frame is on screen. */
+    var clipEdgeTime by mutableStateOf<Double?>(null)
+    /** Playback ran when the picking started: it pauses meanwhile and goes on after. */
+    private var clipResume = false
+    /** Where the handles may go: the day, up to now. */
+    val clipBounds: ClosedFloatingPointRange<Double> get() = dayStart..maxOf(dayStart + 1, minOf(dayEnd, nowSeconds()))
+
+    /** The span to start from: the event that plays, else a minute around the playhead. */
+    fun defaultClipSpan(): Pair<Double, Double> {
+        val r = currentReview
+        return if (r != null) clampRange(r.startTime - 3, (r.endTime ?: nowSeconds()) + 3)
+        else clampRange(wallTime - 30, wallTime + 30)
+    }
+
+    fun startClipRange() {
+        val (s, e) = defaultClipSpan()
+        // Paused while picking: the timeline then stands still under the handles, and the
+        // picture can show the frame at the handle being moved.
+        clipResume = player.wantsToPlay
+        player.pause()
+        clipRange = ClipRange(s, maxOf(e, s + ClipRange.MINIMUM))
+        overlayVisible = true
+        keepOverlay()
+    }
+
+    fun endClipRange() {
+        preview.hide()
+        clipEdgeTime = null
+        clipRange = null
+        if (clipResume) { clipResume = false; player.play() }
+    }
+
+    /** A handle is moving: the video shows the frame at its time, and keeps it until the span is saved or cancelled. */
+    fun showClipEdge(t: Double) {
+        clipEdgeTime = t
+        preview.show(t - annotationOffset)
+        keepOverlay()
+    }
+
     fun clampRange(start: Double, end: Double): Pair<Double, Double> {
         val s = maxOf(start, dayStart)
         val e = minOf(end, dayEnd, nowSeconds())

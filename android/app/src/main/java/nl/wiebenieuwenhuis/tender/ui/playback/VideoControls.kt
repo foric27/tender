@@ -93,7 +93,7 @@ import kotlin.math.max
 // in full screen the same row on a shade at the bottom.
 
 /** The height of a button in the bar, the same on every screen. */
-private val BarButtonSize = 44.dp
+internal val BarButtonSize = 44.dp
 
 /**
  * A button's place in the bar. Phone (`spread`): the buttons share the width. Wide: fixed places,

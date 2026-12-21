@@ -560,6 +560,12 @@ fun PlaybackTimeline(
     mainMap: RecordingMap? = null,
     /** The zoom buttons at the top right instead of the bottom: the timeline runs on under the navigation bar. */
     zoomButtonsAtTop: Boolean = false,
+    /** A span being picked to save, with handles on the timeline. */
+    clipRange: ClipRange? = null,
+    onClipChange: (ClipRange) -> Unit = {},
+    clipBounds: ClosedFloatingPointRange<Double> = 0.0..0.0,
+    /** A handle moved to this time. */
+    onClipMove: (Double) -> Unit = {},
 ) {
     val colors = timelineColors(false)
     val painters = rememberLabelPainters(reviews)
@@ -583,6 +589,17 @@ fun PlaybackTimeline(
     val gutterDp = (if (compact) 60f else 64f) + (if (Format.uses12Hour) 16f else 0f)
     val stripDp = 18f
     val barsStartDp = if (compact) gutterDp + 2 else gutterDp + stripDp + 6
+    // Zoomed in while a span is picked, so its handles are far enough apart to take hold of; the
+    // zoom from before comes back after.
+    var zoomBeforeClip by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(clipRange != null, height > 0) {
+        if (clipRange != null) {
+            if (height <= 0 || zoomBeforeClip != null) return@LaunchedEffect
+            val wanted = clipRange.duration / (height / density * 0.35) * rowHeightDp
+            val step = pinchSteps.lastOrNull { it <= wanted } ?: pinchSteps.first()
+            if (step < secondsPerRow) { zoomBeforeClip = secondsPerRow; secondsPerRow = step }
+        } else zoomBeforeClip?.let { secondsPerRow = it; zoomBeforeClip = null }
+    }
     val sortedNewest = remember(reviews) { reviews.sortedByDescending { it.startTime } }
     val spans = remember(reviews, dayEnd) { ReviewSpans(reviews, dayEnd) }
     val dayMaxMotion = remember(motion) { max(motion.maxOfOrNull { it.motion ?: 0.0 } ?: 1.0, 1.0) }
@@ -762,6 +779,13 @@ fun PlaybackTimeline(
                     drawLabelBox(label, gutter, top, strip, painters, colors, measurer, drawBackground = false)
                 }
             }
+        }
+
+        clipRange?.let { r ->
+            ClipRangeOverlay(r, onClipChange, clipBounds, vertical = true,
+                // Newest on top: later times lie above the playhead, and a drag down goes back.
+                fromCenter = { t -> ((wallTime() - t) / secPerPx()).toFloat() }, secondsPerPx = { -secPerPx() },
+                onMove = onClipMove, crossInset = gutterDp.dp)
         }
 
         // Playhead

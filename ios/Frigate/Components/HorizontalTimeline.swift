@@ -40,6 +40,11 @@ struct HorizontalTimeline: View {
     /// Row of event icons between the time labels and the bars.
     private var iconRow: CGFloat { onSelect == nil ? 0 : 22 }
     private let iconSize: CGFloat = 18
+    /// A span being picked to save: drawn as a band with handles.
+    var clipRange: Binding<ClipRange?>? = nil
+    var clipBounds: ClosedRange<Double> = 0...0
+    var onClipMove: (Double) -> Void = { _ in }
+    var onClipEnd: () -> Void = {}
 
     var body: some View {
         Canvas { ctx, size in draw(ctx, size: size) }
@@ -116,6 +121,26 @@ struct HorizontalTimeline: View {
             // Its width, for turning a tap's x into a time (a preference here never arrived).
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onTapGesture { p in tap(at: p) }
+            // Picking a span: zoom in until it takes about a third of the width; back after.
+            .onChange(of: clipRange?.wrappedValue != nil, initial: true) { _, active in
+                if active, let r = clipRange?.wrappedValue {
+                    zoomBeforeClip = scale
+                    let wanted = min(max(r.duration / Double(max(width, 200) * 0.35), Self.minScale), Self.maxScale)
+                    if wanted < scale { withAnimation(.easeOut(duration: 0.2)) { scale = wanted } }
+                } else if let z = zoomBeforeClip {
+                    zoomBeforeClip = nil
+                    withAnimation(.easeOut(duration: 0.2)) { scale = z }
+                }
+            }
+            // Over the gestures, so a handle moves the span instead of the timeline.
+            .overlay {
+                if let clipRange {
+                    ClipRangeOverlay(range: clipRange, bounds: clipBounds, vertical: false,
+                                     position: { width / 2 + CGFloat(($0 - wallTime) / scale) },
+                                     seconds: { Double($0) * scale },
+                                     onMove: onClipMove, onEnd: onClipEnd)
+                }
+            }
     }
 
     /// A tap or click: on an event's icon plays that event, elsewhere moves there.
@@ -129,6 +154,7 @@ struct HorizontalTimeline: View {
     }
 
     @State private var width: CGFloat = 0
+    @State private var zoomBeforeClip: Double?
 
     static let minScale = 0.25, maxScale = 30.0
 
