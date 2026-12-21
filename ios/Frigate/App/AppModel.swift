@@ -755,15 +755,6 @@ final class AppModel {
             NotificationCenter.default.post(name: LivePiP.autoChanged, object: nil)
         }
     }
-    /// Keep the screen from dimming and locking while Live is shown (`ScreenAwake`). Off by
-    /// default: the screen then times out as the device is set.
-    static let keepScreenOnKey = "keepScreenOn"
-    var keepScreenOn: Bool = UserDefaults.standard.bool(forKey: AppModel.keepScreenOnKey) {
-        didSet {
-            UserDefaults.standard.set(keepScreenOn, forKey: AppModel.keepScreenOnKey)
-            ScreenAwake.update()
-        }
-    }
     /// Live tiles show the camera's whole picture in its own shape instead of a 16:10 crop;
     /// wide cameras take two columns and standing ones two rows, as in Frigate's dashboard.
     /// Light, dark or the system's look; dark unless chosen otherwise.

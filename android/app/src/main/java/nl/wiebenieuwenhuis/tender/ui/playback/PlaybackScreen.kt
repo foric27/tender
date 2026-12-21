@@ -164,10 +164,12 @@ import nl.wiebenieuwenhuis.tender.ui.review.ReviewActionsHost
 import nl.wiebenieuwenhuis.tender.ui.review.ReviewEntry
 import nl.wiebenieuwenhuis.tender.ui.review.ReviewItemMenuItems
 import java.util.Date
+import nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn
 
 /** Recordings of a camera on a day, with the events list, the timeline or the detail view. */
 @Composable
 fun PlaybackScreen(route: PlaybackRoute) {
+    KeepScreenOn()
     val scope = rememberCoroutineScope()
     val player = rememberRecordingPlayer()
     val preview = remember { PreviewScrubber(scope) }

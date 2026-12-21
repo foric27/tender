@@ -289,6 +289,7 @@ struct PlaybackView: View {
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
+        .keepsScreenOn()
         // Keyboard, as in Frigate: arrows seek, Space plays and pauses; Esc leaves full screen.
         .screenKeys(refresh: [isWide, isLandscape]) {
             ScreenKeys.Actions(back: { escape() }, seek: { step(by: $0) }, togglePlay: { togglePlay() },

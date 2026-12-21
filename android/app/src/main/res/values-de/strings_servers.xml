@@ -67,8 +67,6 @@
     <string name="tile_whole_picture_info">Kacheln behalten das eigene Format der Kamera, statt auf dieselbe Größe zugeschnitten zu werden. Breite Kameras belegen zwei Spalten und hochkant stehende zwei Zeilen, wie in Frigate.</string>
     <string name="live_labels">Labels auf Kacheln</string>
     <string name="live_labels_info">Objektsymbole, Bewegungspunkt und Hinweise auf ausgeschaltete Funktionen über den Kacheln. In der Liveansicht einer Kamera erscheinen und verschwinden sie mit den Bedienelementen.</string>
-    <string name="keep_screen_on">Bildschirm anlassen</string>
-    <string name="keep_screen_on_info">Der Bildschirm wird nicht gedimmt oder gesperrt, solange Live oder die Liveansicht einer Kamera geöffnet ist.</string>
     <string name="auto_pip">Bild-in-Bild beim Verlassen der App</string>
     <string name="auto_pip_info">Die Liveansicht einer Kamera läuft in einem kleinen Fenster weiter, wenn du die App verlässt, während sie spielt. Sonst öffnet es sich nur, wenn du es willst.</string>
     <string name="alerts">Alarme</string>

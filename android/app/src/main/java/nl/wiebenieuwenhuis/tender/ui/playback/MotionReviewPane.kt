@@ -101,6 +101,7 @@ import nl.wiebenieuwenhuis.tender.ui.theme.Palette
 import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
+import nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn
 
 private const val BUCKET = 30.0
 
@@ -126,6 +127,7 @@ fun MotionReviewPane(
     /** Only these servers, by id (empty: all in Live's choice). */
     servers: Set<String> = emptySet(),
 ) {
+    KeepScreenOn()
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     // Tablet: larger previews, buttons and timeline. Not on a phone held sideways, nor in a window too low for it.

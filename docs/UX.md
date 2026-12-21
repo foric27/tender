@@ -157,6 +157,7 @@ so a change to one is checked on all of them.
   row of the same icons on a gradient from clear to dark, with the seek line or timeline under it.
   No cards or boxes, no buttons stretched across the width, no column of buttons at the side.
   The overlay hides after 4 seconds of playback and a tap brings it back.
+- The screen stays on while a video screen is open, playing or paused. There is no setting for it.
 - Check a change to the controls on iPhone portrait and landscape, iPad and Mac, on each video
   screen, before calling it done.
 

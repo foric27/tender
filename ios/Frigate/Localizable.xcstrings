@@ -34363,62 +34363,6 @@
         }
       }
     },
-    "Keep screen on": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirm anlassen"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Képernyő ébren tartása"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scherm aan houden"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не выключать экран"
-          }
-        }
-      }
-    },
-    "The screen does not dim or lock while Live or a camera's live view is open.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Bildschirm wird nicht gedimmt oder gesperrt, solange Live oder die Liveansicht einer Kamera geöffnet ist."
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A képernyő nem sötétül el és nem zárolódik, amíg az Élő vagy egy kamera élő nézete nyitva van."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het scherm dimt en vergrendelt niet zolang Live of de live weergave van een camera open is."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экран не гаснет и не блокируется, пока открыт Эфир или эфир камеры."
-          }
-        }
-      }
-    },
     "Generative AI": {
       "localizations": {
         "de": {

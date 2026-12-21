@@ -221,7 +221,7 @@ import java.util.Date
  */
 @Composable
 fun CameraScreen(route: CameraRoute) {
-    KeepScreenOn(AppModel.keepScreenOn)
+    KeepScreenOn()
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()

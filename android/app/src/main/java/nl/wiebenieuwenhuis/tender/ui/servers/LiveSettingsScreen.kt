@@ -70,9 +70,6 @@ fun LiveSettingsScreen() {
                 }
                 SectionLabel(stringResource(R.string.live_video), Modifier.padding(top = 14.dp))
                 SectionCard {
-                    SwitchRow(stringResource(R.string.keep_screen_on), AppModel.keepScreenOn, { AppModel.updateKeepScreenOn(it) },
-                        subtitle = stringResource(R.string.keep_screen_on_info))
-                    RowDivider()
                     SwitchRow(stringResource(R.string.auto_pip), AppModel.autoPip, { AppModel.updateAutoPip(it) },
                         subtitle = stringResource(R.string.auto_pip_info))
                 }

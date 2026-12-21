@@ -586,6 +586,7 @@ struct ExportPlayerView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .keepsScreenOn()
         // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses; Esc leaves full
         // screen or goes back.
         .screenKeys {

@@ -89,6 +89,7 @@ struct EventDetailView: View {
         }
         .onTabletop($tabletop)
         .statusBarHidden(tabletop)
+        .keepsScreenOn()
         // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses; Esc leaves
         // full screen or goes back.
         .screenKeys(refresh: noRecording) {

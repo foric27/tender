@@ -65,6 +65,7 @@ struct MotionReviewView: View {
         .task(id: cams.map(\.id) + ["\(start)-\(end)"]) { await load() }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }
+        .keepsScreenOn()
         .overlay(alignment: .top) { ExportToast(exporter: exporter) }
         .sheet(item: $share) { ShareSheet(items: $0.items) }
         .saveToFrigateSheet($saveRequest, exporter: exporter)

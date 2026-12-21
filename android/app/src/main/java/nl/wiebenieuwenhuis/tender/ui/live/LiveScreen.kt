@@ -193,7 +193,7 @@ fun LiveScreen() {
         return
     }
 
-    nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn(AppModel.keepScreenOn)
+    nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn()
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_live)) },

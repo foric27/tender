@@ -158,6 +158,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn
 
 /** Seconds of recording before and after the review item or object: Frigate's REVIEW_PADDING. */
 private const val PADDING = 4.0
@@ -165,6 +166,7 @@ private const val PADDING = 4.0
 /** A review item: its clip, objects, GenAI summary and actions. Loads the item when it is not in [ItemCache]. */
 @Composable
 fun EventDetailScreen(route: EventRoute) {
+    KeepScreenOn()
     val conn = AppModel.connection(route.serverId)
     val client = conn?.client
     var item by remember(route.reviewId) { mutableStateOf(ItemCache.reviews[route.reviewId]) }

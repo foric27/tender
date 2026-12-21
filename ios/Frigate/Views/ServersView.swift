@@ -328,19 +328,15 @@ struct LiveSettingsView: View {
                 }
                 .card()
 
-                SectionLabel(text: L("Live video")).padding(.top, 14)
-                VStack(spacing: 0) {
-                    row(ToggleRow(title: L("Keep screen on"),
-                                  subtitle: L("The screen does not dim or lock while Live or a camera's live view is open."),
-                                  isOn: model.keepScreenOn) { model.keepScreenOn = $0 })
-                    if AVPictureInPictureController.isPictureInPictureSupported() && !ProcessInfo.processInfo.isMacCatalystApp {
-                        divider
+                if AVPictureInPictureController.isPictureInPictureSupported() && !ProcessInfo.processInfo.isMacCatalystApp {
+                    SectionLabel(text: L("Live video")).padding(.top, 14)
+                    VStack(spacing: 0) {
                         row(ToggleRow(title: L("Picture in picture on leaving the app"),
                                       subtitle: L("A camera's live view goes on in a small window when you leave the app while it plays. Otherwise it opens only when you ask for it."),
                                       isOn: model.autoPiP) { model.autoPiP = $0 })
                     }
+                    .card()
                 }
-                .card()
 
                 SectionLabel(text: L("Alerts")).padding(.top, 14)
                 VStack(spacing: 0) {

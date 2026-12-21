@@ -73,6 +73,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.unit.sp
 import nl.wiebenieuwenhuis.tender.ui.AppChrome
+import nl.wiebenieuwenhuis.tender.ui.components.KeepScreenOn
 import nl.wiebenieuwenhuis.tender.ui.components.Tv
 import nl.wiebenieuwenhuis.tender.ui.components.isPhoneLandscape
 import nl.wiebenieuwenhuis.tender.ui.components.isWideLayout
@@ -96,6 +97,7 @@ import nl.wiebenieuwenhuis.tender.ui.playback.rememberRecordingPlayer
 /** One export: watch it, share or save the file, rename or delete it. */
 @Composable
 fun ExportPlayerScreen(route: ExportPlayerRoute) {
+    KeepScreenOn()
     var export by remember { mutableStateOf(ItemCache.exports[route.exportId]) }
     var failed by remember { mutableStateOf<String?>(null) }
     val client = AppModel.connection(route.serverId)?.client
