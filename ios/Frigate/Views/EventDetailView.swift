@@ -370,6 +370,12 @@ struct EventDetailView: View {
             HeaderTitle(title: conn?.config?.cameras[item.camera]?.displayName ?? FrigateFormat.prettyName(item.camera),
                         subtitle: timeRange)
             Spacer(minLength: 8)
+            Button { openRecordings() } label: {
+                HeaderIconLabel(systemName: "clock.arrow.circlepath")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open in recordings")
+            .help("Open in recordings")
             // Not disabled while loading: that would dim the spinner. `download()` ignores a second tap.
             Button { Task { await download() } } label: {
                 HeaderIconLabel(systemName: "square.and.arrow.up", loading: downloading)
@@ -920,6 +926,14 @@ struct EventDetailView: View {
         .padding(.bottom, 8)
     }
 
+    /// The camera's recording at this event, to look further back or ahead (Frigate's "View in
+    /// History"); opened on one object from Explore, at that object.
+    private func openRecordings() {
+        model.push(PlaybackRoute(serverID: route.serverID, camera: item.camera,
+                                 day: Calendar.current.startOfDay(for: Date(timeIntervalSince1970: item.startTime)),
+                                 reviewID: item.id, startTime: focus.map { $0.startTime + offset - 1 }))
+    }
+
     // MARK: Loading
 
     private func load() async {
@@ -932,7 +946,9 @@ struct EventDetailView: View {
         // connection every round trip before the video shows is felt.
         // All the event's objects; opened on one from Explore, the screen shows those near it.
         let ids = item.data.detections ?? []
-        let needsVideo = player.url == nil
+        // Back from the recordings: leaving stopped the video, so it loads again, paused where it was.
+        let returning = player.url != nil
+        let needsVideo = player.player.currentItem == nil
         let (start, end) = (clipStart, clipEnd)
         async let loadedEvents = (try? await client.events(ids: ids)) ?? []
         // nil when Frigate did not answer (a timeout): that is not "no recording".
@@ -964,7 +980,8 @@ struct EventDetailView: View {
                 // Also without an answer: the player waits for Frigate, or says what went wrong.
                 // Just the clip, from its start: the review item or the object with 4 s around it.
                 videoStart = clipStart
-                player.load(client.clipVODURL(camera: item.camera, start: clipStart, end: clipEnd))
+                player.load(client.clipVODURL(camera: item.camera, start: clipStart, end: clipEnd),
+                            startAt: returning ? player.currentTime : 0, autoplay: !returning)
             }
         }
         var entries: [TimelineEntry] = []
