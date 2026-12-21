@@ -782,6 +782,13 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
     private weak var state: LivePlayerState?
     private var possibleObservation: NSKeyValueObservation?
     private var autoObserver: NSObjectProtocol?
+    /// The button was tapped and the window is not open yet.
+    private var starting: Task<Void, Never>?
+    /// What the system answered to the last start; nil while it has not.
+    private var answer: Result<Void, Error>?
+    /// Waits before trying again. The system refuses a start now and then for no reason it gives
+    /// ("PGPegasusErrorDomain error -1003", on some phones four times in five) and takes the next.
+    private static let retryDelays: [Duration] = [.milliseconds(300), .milliseconds(700), .milliseconds(1200)]
     /// Posted when the setting to start picture in picture on leaving the app changes.
     static let autoChanged = Notification.Name("TenderAutoPiPChanged")
 
@@ -813,7 +820,7 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
     func toggle() {
         if controller.isPictureInPictureActive {
             controller.stopPictureInPicture()
-        } else {
+        } else if starting == nil {
             // The system needs an active playback session for the window to keep running.
             AppAudio.activateForPiP()
             guard controller.isPictureInPicturePossible else {
@@ -821,14 +828,53 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
                 state?.pipError = L("Picture in picture is possible once the video plays.")
                 return
             }
+            // The first try within the tap itself.
+            answer = nil
             controller.startPictureInPicture()
-            // Nothing happened (no start, no error): say so instead of a button that seems dead.
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                guard let self, !self.controller.isPictureInPictureActive, self.state?.pipActive != true else { return }
-                self.state?.pipError = L("Picture in picture did not start.")
+            starting = Task { [weak self] in
+                await self?.finishStarting()
+                self?.starting = nil
             }
         }
+    }
+
+    /// Waits for the system's answer and tries again when it refuses; says so when it keeps refusing.
+    private func finishStarting() async {
+        var failure = await startFailure()
+        for delay in Self.retryDelays {
+            // Started, or no answer at all: another start would not change that.
+            guard case .refused = failure else { break }
+            try? await Task.sleep(for: delay)
+            // The camera closed, or the app went away: a window cannot open from there.
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            if controller.isPictureInPictureActive { return }
+            controller.invalidatePlaybackState()
+            guard controller.isPictureInPicturePossible else { continue }
+            answer = nil
+            controller.startPictureInPicture()
+            failure = await startFailure()
+        }
+        guard !Task.isCancelled, let failure else { return }
+        // Not the system's own text ("The operation couldn’t be completed"); its code, for a report.
+        var message = L("Picture in picture did not start.")
+        if case .refused(let error as NSError) = failure { message += " (\(error.domain) \(error.code))" }
+        state?.pipError = message
+    }
+
+    private enum StartFailure { case refused(Error), noAnswer }
+
+    /// Nil once the window is open; else why it is not, after at most two seconds.
+    private func startFailure() async -> StartFailure? {
+        for _ in 0..<40 {
+            switch answer {
+            case .success: return nil
+            case .failure(let error): return .refused(error)
+            case nil: break
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+            if Task.isCancelled { return nil }
+        }
+        return controller.isPictureInPictureActive ? nil : .noAnswer
     }
 
     /// The first frame is on the layer: the system checks again whether the window can open.
@@ -854,6 +900,7 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
     /// lets go of the layer only once picture in picture has stopped, and stays alive until those
     /// callbacks have run.
     func stop() {
+        starting?.cancel()
         let wasActive = controller.isPictureInPictureActive
         if wasActive { controller.stopPictureInPicture() }
         possibleObservation = nil
@@ -872,16 +919,21 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
         Task { @MainActor in self.state?.pipActive = true }
     }
 
+    nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ c: AVPictureInPictureController) {
+        Task { @MainActor in self.answer = .success(()) }
+    }
+
     nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
         Task { @MainActor in self.state?.pipActive = false }
     }
 
     nonisolated func pictureInPictureController(_ c: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
-        NSLog("Tender PiP failed: \(error.localizedDescription)")
-        let message = error.localizedDescription
+        NSLog("Tender PiP failed: \(error as NSError)")
         Task { @MainActor in
             self.state?.pipActive = false
-            self.state?.pipError = message
+            // Said after the last try (`finishStarting`). On leaving the app nobody tapped
+            // anything, so nothing is said either.
+            self.answer = .failure(error)
         }
     }
 
