@@ -250,7 +250,7 @@ private fun ExportPlayer(entry: ExportEntry) {
     @Composable
     fun SeekRow(modifier: Modifier = Modifier) {
         ClipSeekBar(
-            player.currentTime, player.duration, Format.duration(player.currentTime), Format.duration(player.duration),
+            player.currentTime, player.duration,
             onScrub = { t, done -> scrubbing = !done; player.seek(t, precise = done); overlayToken++ },
             modifier = modifier, enabled = player.duration > 0,
         )

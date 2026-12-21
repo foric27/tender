@@ -701,8 +701,7 @@ struct ExportPlayerView: View {
     }
 
     private var seekBar: some View {
-        ClipSeekBar(player: player, leading: FrigateFormat.duration(player.currentTime),
-                    trailing: FrigateFormat.duration(player.duration))
+        ClipSeekBar(player: player)
     }
 
     /// Position and length, with a pause icon while paused, as the time chip on the other screens.

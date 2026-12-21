@@ -146,7 +146,8 @@ so a change to one is checked on all of them.
   forward 10 s, speed, ⋯. The row is the same height on every screen.
 - On the picture stay only what describes it: the time chip and the object icons at the top left.
 - A seek line that is always there (an event, an export) is a row in the controls card, above the
-  buttons, with the position and the length. In Playback the event's seek line comes and goes with
+  buttons: the bar across the full width, and under it the position and the length at the right
+  ("0:05 / 0:20") and, for an event, the time of day at the left. In Playback the event's seek line comes and goes with
   the event, so it is a thin line on the picture's bottom edge instead, with its knob fully visible
   above the controls row.
 - The ⋯ menu stays short: Full screen, Quality, Save (a submenu with every export and save

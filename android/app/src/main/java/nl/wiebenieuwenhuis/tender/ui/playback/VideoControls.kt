@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import nl.wiebenieuwenhuis.tender.api.Format
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.ui.components.MonoDigits
 import nl.wiebenieuwenhuis.tender.ui.theme.Palette
@@ -278,9 +279,9 @@ fun ControlCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 /**
- * A clip's seek row: a time at both ends (the time of day for an event, the position for an
- * export), and between them the bar with a knob, for an event with its activity marked ([band],
- * in the clip's seconds). In the control card and in full screen on the event and export screens;
+ * A clip's seek row: the bar with a knob across the full width, for an event with its activity
+ * marked ([band], in the clip's seconds), and under it the position and the length, for an event
+ * with the time of day of the picture ([clock]). In the control card and in full screen on the event and export screens;
  * playback has the thin [EventSeekLine] instead. A tap or drag seeks; `done` is true when the
  * finger lifts.
  */
@@ -288,10 +289,9 @@ fun ControlCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 fun ClipSeekBar(
     position: Double,
     duration: Double,
-    leading: String,
-    trailing: String,
     onScrub: (Double, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    clock: String? = null,
     band: Pair<Double, Double>? = null,
     enabled: Boolean = true,
 ) {
@@ -303,10 +303,10 @@ fun ClipSeekBar(
     var lastX by remember { mutableFloatStateOf(0f) }
     val textStyle = MaterialTheme.typography.bodySmall.merge(MonoDigits).copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier.alpha(if (enabled) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(leading, style = textStyle, color = color, maxLines = 1, softWrap = false)
+    // The times sit close under the bar, whose height is mostly room for a finger.
+    Column(modifier.alpha(if (enabled) 1f else 0.4f), verticalArrangement = Arrangement.spacedBy((-2).dp)) {
         Canvas(
-            Modifier.weight(1f).height(32.dp)
+            Modifier.fillMaxWidth().height(32.dp)
                 .then(if (!enabled) Modifier else Modifier
                     .pointerInput(total) {
                         detectTapGestures { o -> scrub((o.x / size.width).coerceIn(0f, 1f) * total, true) }
@@ -342,7 +342,11 @@ fun ClipSeekBar(
             drawCircle(Color.Black.copy(alpha = 0.25f), r + 1.dp.toPx(), Offset(x, cy + 1.dp.toPx()))
             drawCircle(Color.White, r, Offset(x, cy))
         }
-        Text(trailing, style = textStyle, color = color, maxLines = 1, softWrap = false)
+        Row(Modifier.fillMaxWidth()) {
+            if (clock != null) Text(clock, style = textStyle, color = color, maxLines = 1, softWrap = false)
+            Spacer(Modifier.weight(1f))
+            Text("${Format.duration(position)} / ${Format.duration(duration)}", style = textStyle, color = color, maxLines = 1, softWrap = false)
+        }
     }
 }
 

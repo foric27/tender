@@ -521,19 +521,17 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     // end a drag on the seek row halfway.
     val controlsEnabled = !noRecording && ps.error == null && ps.duration > 0
 
-    /** The clip's start, the bar with the event on it, and its end: the time of day, like Frigate. */
+    /** The bar with the event on it, over the time of day, the position and the length. */
     @Composable
     fun SeekRow(modifier: Modifier = Modifier) {
         ClipSeekBar(
             ps.position, ps.duration,
-            leading = Format.time(origin + ps.position, seconds = true),
-            trailing = Format.time(origin + (if (ps.duration > 0) ps.duration else clipEnd - origin), seconds = true),
             onScrub = { t, done ->
                 ps.scrubbing = !done
                 seek(t, precise = done)
                 keepOverlay()
             },
-            modifier = modifier, band = (activityStart - origin) to (activityEnd - origin), enabled = controlsEnabled,
+            modifier = modifier, clock = Format.time(origin + ps.position, seconds = true), band = (activityStart - origin) to (activityEnd - origin), enabled = controlsEnabled,
         )
     }
 

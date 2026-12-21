@@ -483,9 +483,9 @@ struct EventDetailView: View {
             }
     }
 
-    /// Under the video: the clip's seek bar with the event marked and the time of day at both
-    /// ends (like Frigate), over the same row of buttons as playback, in one card. Always there:
-    /// an event always has its seek bar, so nothing moves.
+    /// Under the video: the clip's seek bar with the event marked and the times under it, over the
+    /// same row of buttons as playback, in one card. Always there: an event always has its seek
+    /// bar, so nothing moves.
     private var controlBar: some View {
         let wide = horizontalSizeClass == .regular
         return VStack(spacing: 0) {
@@ -510,11 +510,10 @@ struct EventDetailView: View {
         .fullscreenBottomShade()
     }
 
-    /// The clip's start, the bar with the event on it, and its end.
+    /// The bar with the event on it, over the time of day, the position and the length.
     private var seekBar: some View {
         ClipSeekBar(player: player,
-                    leading: FrigateFormat.time(Date(timeIntervalSince1970: origin + player.currentTime), seconds: true),
-                    trailing: FrigateFormat.time(Date(timeIntervalSince1970: origin + (player.duration > 0 ? player.duration : clipEnd - origin)), seconds: true),
+                    clock: FrigateFormat.time(Date(timeIntervalSince1970: origin + player.currentTime), seconds: true),
                     band: (activityStart - origin, activityEnd - origin))
             .disabled(!canPlay)
     }

@@ -649,19 +649,18 @@ struct EventSeekLine: View {
     }
 }
 
-/// A clip's seek bar with a time at both ends (the time of day for an event, the position for an
-/// export) and, for an event, the event marked on it. In the card under the video and in full
-/// screen on the event and export screens; playback has the thin `EventSeekLine` instead.
+/// A clip's seek bar across the full width, with the position and the length under it and, for an
+/// event, the time of day there too and the event marked on the bar. In the card under the video
+/// and in full screen on the event and export screens; playback has the thin `EventSeekLine` instead.
 struct ClipSeekBar: View {
     let player: RecordingPlayer
-    let leading: String
-    let trailing: String
+    /// The time of day of the picture, for an event.
+    var clock: String? = nil
     /// The part to mark, in the clip's seconds.
     var band: (Double, Double)? = nil
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(leading)
+        VStack(spacing: -2) {
             GeometryReader { geo in
                 let w = geo.size.width
                 let total = max(player.duration, 0.1)
@@ -691,7 +690,11 @@ struct ClipSeekBar: View {
                     .onEnded { v in player.endScrub(at: max(0, min(1, v.location.x / w)) * total) })
             }
             .frame(height: 32)
-            Text(trailing)
+            HStack {
+                if let clock { Text(clock) }
+                Spacer()
+                Text("\(FrigateFormat.duration(player.currentTime)) / \(FrigateFormat.duration(player.duration))")
+            }
         }
         .font(.system(size: 12, weight: .medium).monospacedDigit())
         .foregroundStyle(Theme.textSecondary)
