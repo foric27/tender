@@ -99,6 +99,8 @@ fun ClipRangeBar(
     onVideo: Boolean = false,
     onMenuOpen: () -> Unit = {},
     onMenuClose: () -> Unit = {},
+    /** In place of the three choices: the Save menu's own items; `close` first in each. */
+    items: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     val text = if (onVideo) Color.White else MaterialTheme.colorScheme.onSurface
     Row(modifier.height(BarButtonSize + 4.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -121,6 +123,7 @@ fun ClipRangeBar(
                 else Text(stringResource(R.string.save), fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             DropdownMenu(open, onDismissRequest = ::close) {
+                if (items != null) { items(::close); return@DropdownMenu }
                 // A TV has no gallery and nothing to share to.
                 if (!Tv.isTv) DropdownMenuItem(text = { Text(stringResource(R.string.playback_to_gallery)) },
                     leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) }, onClick = { close(); onSaveLocal() })
@@ -189,7 +192,9 @@ internal fun ClipRangeOverlay(
             val hitWpx = with(density) { hitW.toPx() }
             val hitHpx = with(density) { hitH.toPx() }
             // The two grips side by side, not in line: on a short span they would cover each other.
-            val crossAt = inset + cross * if (vertical) (if (edge == ClipRange.Edge.Start) 0.7f else 0.3f)
+            // Further apart on a narrow timeline (motion review), where they would still overlap.
+            val narrow = with(density) { cross.toDp() } < 140.dp
+            val crossAt = inset + cross * if (vertical) (if (edge == ClipRange.Edge.Start) (if (narrow) 0.8f else 0.7f) else (if (narrow) 0.2f else 0.3f))
                 else (if (edge == ClipRange.Edge.Start) 0.72f else 0.28f)
             val label = stringResource(if (edge == ClipRange.Edge.Start) R.string.motion_search_start_time else R.string.motion_search_end_time)
             val value = Format.time(range.at(edge), seconds = true)

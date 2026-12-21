@@ -22,16 +22,14 @@ struct ClipRange: Equatable {
 }
 
 /// The bar that takes the place of the playback buttons while a span is picked: Cancel, the
-/// span with its length, and Save with where to.
-struct ClipRangeBar: View {
+/// span with its length, and Save with where to (`items`, the Save menu's buttons).
+struct ClipRangeBar<Items: View>: View {
     let range: ClipRange
     var busy = false
     /// On the video (full screen): no card of its own.
     var onVideo = false
     let onCancel: () -> Void
-    let onSaveLocal: () -> Void
-    let onSaveToFrigate: () -> Void
-    let onShare: () -> Void
+    @ViewBuilder let items: () -> Items
 
     var body: some View {
         HStack(spacing: 8) {
@@ -63,9 +61,7 @@ struct ClipRangeBar: View {
             // the key, so its actions save what the handles show.
             Stable(key: [busy ? 1 : 0, range.start, range.end]) {
                 Menu {
-                    Button(action: onSaveLocal) { Label(LocalSave.title, systemImage: LocalSave.icon) }
-                    Button(action: onSaveToFrigate) { Label("Save to Frigate", systemImage: "externaldrive") }
-                    Button(action: onShare) { Label("Share", systemImage: "square.and.arrow.up") }
+                    items()
                 } label: {
                     Group {
                         if busy { ProgressView().tint(Theme.onColor) } else { Text("Save") }
@@ -99,6 +95,29 @@ struct ClipRangeBar: View {
 /// The picked span drawn over a timeline: a tinted band with a handle at each edge. `position`
 /// turns a time into a point along the timeline's axis; `seconds` turns points of drag into
 /// seconds, signed so that a drag towards later times is positive.
+extension ClipRangeBar where Items == ClipSaveItems {
+    /// One camera's span: to Photos (or a file), to Frigate, or shared.
+    init(range: ClipRange, busy: Bool = false, onVideo: Bool = false, onCancel: @escaping () -> Void,
+         onSaveLocal: @escaping () -> Void, onSaveToFrigate: @escaping () -> Void, onShare: @escaping () -> Void) {
+        self.init(range: range, busy: busy, onVideo: onVideo, onCancel: onCancel) {
+            ClipSaveItems(onSaveLocal: onSaveLocal, onSaveToFrigate: onSaveToFrigate, onShare: onShare)
+        }
+    }
+}
+
+/// The Save menu for one camera's span.
+struct ClipSaveItems: View {
+    let onSaveLocal: () -> Void
+    let onSaveToFrigate: () -> Void
+    let onShare: () -> Void
+
+    var body: some View {
+        Button(action: onSaveLocal) { Label(LocalSave.title, systemImage: LocalSave.icon) }
+        Button(action: onSaveToFrigate) { Label("Save to Frigate", systemImage: "externaldrive") }
+        Button(action: onShare) { Label("Share", systemImage: "square.and.arrow.up") }
+    }
+}
+
 struct ClipRangeOverlay: View {
     @Binding var range: ClipRange?
     let bounds: ClosedRange<Double>
@@ -177,7 +196,8 @@ struct ClipRangeOverlay: View {
                     onEnd()
                 })
             // The two grips side by side, not in line: on a short span they would cover each other.
-            .position(vertical ? CGPoint(x: crossInset + cross * (edge == .start ? 0.7 : 0.3), y: p)
+            // Further apart on a narrow timeline (motion review), where they would still overlap.
+            .position(vertical ? CGPoint(x: crossInset + cross * (edge == .start ? (cross < 140 ? 0.8 : 0.7) : (cross < 140 ? 0.2 : 0.3)), y: p)
                                : CGPoint(x: p, y: crossInset + cross * (edge == .start ? 0.72 : 0.28)))
             .accessibilityElement()
             .accessibilityLabel(edge == .start ? Text("Start time") : Text("End time"))
