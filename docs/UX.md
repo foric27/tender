@@ -113,6 +113,7 @@ screen breaks one, it is a bug.
   or ending). What is only there sometimes sits on the picture, such as Playback's event seek line.
 - Content that scrolls runs to the bottom of the screen, under the floating tab bar, and on
   iOS 26 shrinks the tab bar while scrolling down, also in custom timelines that scroll by drag.
+  On a timeline, which has no top to reach, scrolling up brings the tab bar back.
 - Full screen on an iPhone in portrait turns to landscape; leaving full screen returns to portrait.
 
 ## Video

@@ -1387,6 +1387,10 @@ struct TimelineScrollSurface: View {
     @State private var position = ScrollPosition()
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat?
+    /// The furthest offset in the direction it scrolls now, to tell when it turns.
+    @State private var turn: CGFloat = 0
+    /// Points in the other direction before it counts as turned, so a shaky finger does not.
+    private static let turnDistance: CGFloat = 12
 
     var body: some View {
         ScrollView {
@@ -1399,15 +1403,19 @@ struct TimelineScrollSurface: View {
         .onAppear { position.scrollTo(y: Self.height / 2) }
         .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in
             offset = y
-            if let start { onMove(start - y) }
+            if let start {
+                onMove(start - y)
+                follow(y)
+            }
         }
         .onScrollPhaseChange { _, phase in
             switch phase {
             case .tracking, .interacting:
-                if start == nil { start = offset; onBegin() }
+                if start == nil { start = offset; turn = offset; onBegin() }
             case .idle:
                 if start != nil {
                     start = nil
+                    TabBarReturn.shared.set(false)
                     onEnd()
                     // Back to the middle, unseen, so the next drag has room either way.
                     position.scrollTo(y: Self.height / 2)
@@ -1415,7 +1423,17 @@ struct TimelineScrollSurface: View {
             default: break
             }
         }
+        .onDisappear { TabBarReturn.shared.set(false) }
         .accessibilityHidden(true)
+    }
+
+    /// Scrolling up brings the tab bar back, scrolling down lets it shrink again.
+    private func follow(_ y: CGFloat) {
+        let up = TabBarReturn.shared.scrollingUp
+        if up ? y < turn : y > turn { turn = y; return }
+        guard abs(y - turn) >= Self.turnDistance else { return }
+        turn = y
+        TabBarReturn.shared.set(!up)
     }
 }
 

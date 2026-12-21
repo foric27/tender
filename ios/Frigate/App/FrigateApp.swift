@@ -61,12 +61,23 @@ struct FrigateApp: App {
     }
 }
 
+/// Brings the shrunken tab bar back while something scrolls up. The system does that only at the
+/// top of a scroll view, which the timeline never reaches.
+@MainActor @Observable
+final class TabBarReturn {
+    static let shared = TabBarReturn()
+    private(set) var scrollingUp = false
+
+    func set(_ up: Bool) { if scrollingUp != up { scrollingUp = up } }
+}
+
 /// iOS 26 and later: the tab bar shrinks to the open tab's icon while scrolling down, and comes
-/// back at the top of the list or on a tap, so a list of cameras or events has more of the screen.
+/// back at the top of the list or on a tap (on the timeline: on scrolling up), so a list of cameras
+/// or events has more of the screen.
 private struct MinimizingTabBar: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
+            content.tabBarMinimizeBehavior(TabBarReturn.shared.scrollingUp ? .never : .onScrollDown)
         } else {
             content
         }
