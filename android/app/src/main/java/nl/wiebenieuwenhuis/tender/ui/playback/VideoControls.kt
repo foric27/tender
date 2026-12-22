@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -362,7 +363,8 @@ val FullscreenShade = Brush.verticalGradient(
  * and the video's own choices along the top ([top]) on a dark band, and at the bottom ([bottom])
  * the compact row of buttons with the seek row or timeline under it, on a shade that fades in from
  * the picture. [middle] lies between them (a note on the picture, PTZ). The screen decides when it
- * is [visible] (hidden after 4 seconds of playback; a tap toggles it).
+ * is [visible] (hidden after 4 seconds of playback; a tap toggles it). [second] is a line under the
+ * title: on a phone held upright (an upright camera, #72) not everything fits on the first.
  *
  * `onExit`: leaves full screen ([exitsFullscreen]) or goes back; null on a TV, whose remote has Back.
  */
@@ -374,21 +376,24 @@ fun FullscreenControls(
     modifier: Modifier = Modifier,
     top: @Composable RowScope.() -> Unit,
     middle: @Composable BoxScope.() -> Unit = {},
+    second: (@Composable () -> Unit)? = null,
     bottom: @Composable ColumnScope.() -> Unit,
 ) {
     AnimatedVisibility(visible, modifier.fillMaxSize(), enter = fadeIn(tween(200)), exit = fadeOut(tween(250))) {
         Column(Modifier.fillMaxSize()) {
-            Row(
+            Column(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (onExit != null) IconButton(onClick = onExit) {
-                    Icon(if (exitsFullscreen) Icons.Filled.FullscreenExit else Icons.AutoMirrored.Filled.ArrowBack,
-                        stringResource(if (exitsFullscreen) R.string.playback_exit_fullscreen else R.string.back), tint = Color.White)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onExit != null) IconButton(onClick = onExit) {
+                        Icon(if (exitsFullscreen) Icons.Filled.FullscreenExit else Icons.AutoMirrored.Filled.ArrowBack,
+                            stringResource(if (exitsFullscreen) R.string.playback_exit_fullscreen else R.string.back), tint = Color.White)
+                    }
+                    top()
                 }
-                top()
+                if (second != null) Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 6.dp)) { second() }
             }
             Box(Modifier.weight(1f).fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), content = middle)
@@ -423,6 +428,13 @@ fun VideoSpinner(large: Boolean = false) {
     }
 }
 
+/**
+ * How tall a clip's video is on its page, [width] wide on a page of [page]: the picture's own shape,
+ * but an upright one never so tall that the controls under it drop off the screen (#72).
+ */
+fun uprightVideoHeight(width: Dp, page: Dp, aspect: Float): Dp =
+    if (aspect < 1f) minOf(width / aspect, page * 0.62f) else width / aspect
+
 // MARK: - Full screen on a phone
 
 /** Hides or shows the status and navigation bars (full-screen video). */
@@ -436,9 +448,15 @@ fun setSystemBarsHidden(activity: Activity, hidden: Boolean) {
     }
 }
 
-/** Phone: full screen is the landscape view; turns the screen for it, and upright again on leaving. */
-fun turnForFullscreen(activity: Activity?, on: Boolean) {
-    activity?.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+/**
+ * Phone: full screen is the landscape view; turns the screen for it, and upright again on leaving.
+ * An [upright] picture (a doorbell) fills an upright screen better, so that one is not turned (#72);
+ * leaving still turns a phone back that was turned by hand.
+ */
+fun turnForFullscreen(activity: Activity?, on: Boolean, upright: Boolean = false) {
+    if (activity == null) return
+    if (upright && (on || activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT)) return
+    activity.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 }
 
 /**

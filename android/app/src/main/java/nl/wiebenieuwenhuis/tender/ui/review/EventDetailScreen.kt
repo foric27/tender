@@ -148,6 +148,7 @@ import nl.wiebenieuwenhuis.tender.ui.playback.ControlCard
 import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenControls
 import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenTitle
 import nl.wiebenieuwenhuis.tender.ui.playback.OrientationUnlock
+import nl.wiebenieuwenhuis.tender.ui.playback.uprightVideoHeight
 import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackBarButtons
 import nl.wiebenieuwenhuis.tender.ui.playback.turnForFullscreen
 import nl.wiebenieuwenhuis.tender.ui.playback.FollowPlaybackSound
@@ -257,6 +258,10 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     // Frigate's annotation offset for this camera, so detections line up with the recording.
     val offset = camera?.annotationOffset ?: 0.0
     val aspect = camera?.aspectRatio ?: (16f / 9f)
+    /** Taller than wide (a doorbell): full screen keeps the phone upright (#72). */
+    val upright = aspect < 1f
+    /** Full screen on a phone held upright: less fits on one line. */
+    val narrow = !wide && !landscape && !nl.wiebenieuwenhuis.tender.ui.components.Tv.isTv
     val isAdmin = conn.isAdmin
 
     // Opened on one object: just that object, freshly loaded if it was still going.
@@ -311,8 +316,9 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         if (ps.wantsToPlay && !ps.scrubbing) overlayVisible = false
     }
 
-    // Full screen: on a tablet the video fills the window; on a phone it is the landscape view, and
-    // the button turns the screen for it, as in playback. Back leaves it first.
+    // Full screen: on a tablet the video fills the window; on a phone it is the landscape view (for
+    // an upright picture the upright screen), and the button turns the screen for it, as in
+    // playback. Back leaves it first.
     val activity = androidx.activity.compose.LocalActivity.current
     /** The phone was turned by the full-screen button: leaving the screen gives the turn back. */
     val turned = remember { booleanArrayOf(false) }
@@ -321,11 +327,11 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
         overlayVisible = true
         keepOverlay()
         fullscreen = on
-        if (!wide) { turnForFullscreen(activity, on); turned[0] = on }
+        if (!wide) { turnForFullscreen(activity, on, upright); turned[0] = on && !upright }
     }
     OrientationUnlock(activity)
-    // Phone: turned upright again by hand, full screen ends with it.
-    LaunchedEffect(landscape) { if (!landscape && !wide) fullscreen = false }
+    // Phone: turned upright again by hand, full screen ends with it, unless the picture is upright too.
+    LaunchedEffect(landscape) { if (!landscape && !wide && !upright) fullscreen = false }
     DisposableEffect(Unit) {
         onDispose { if (turned[0]) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
@@ -857,12 +863,22 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         else -> ({ nav.popBackStack(); Unit })
                     },
                     modifier = Modifier.onTvFocusMoved { keepOverlay() },
+                    second = if (!narrow) null else ({
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                shownLabels.forEach { LabelTag(it, fontSize = 12) }
+                            }
+                            if (ps.appeared) TimeLabel(fontSize = 13)
+                        }
+                    }),
                     top = {
-                        FullscreenTitle(camName, timeRange, Modifier.weight(1f, fill = false))
-                        shownLabels.forEach { LabelTag(it, fontSize = 12) }
-                        Spacer(Modifier.weight(1f))
-                        if (ps.appeared) TimeLabel(fontSize = 13)
-                        ReviewedPill(isReviewed, reviewing) { markReviewed(); keepOverlay() }
+                        FullscreenTitle(camName, timeRange, Modifier.weight(1f, fill = narrow))
+                        if (!narrow) {
+                            shownLabels.forEach { LabelTag(it, fontSize = 12) }
+                            Spacer(Modifier.weight(1f))
+                            if (ps.appeared) TimeLabel(fontSize = 13)
+                        }
+                        ReviewedPill(isReviewed, reviewing, iconOnly = narrow) { markReviewed(); keepOverlay() }
                         // A TV has nothing to share to.
                         if (!tv) IconButton(onClick = { share(); keepOverlay() }) {
                             if (downloading) Spinner(Color.White) else Icon(Icons.Outlined.Share, stringResource(R.string.review_share_clip), tint = Color.White)
@@ -905,11 +921,15 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         actions = { ActionsBar() },
                     )
                 } else {
-                    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-                        Video(Modifier.fillMaxWidth().aspectRatio(aspect))
-                        ControlBar(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp))
-                        Details()
-                        Lifecycle()
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                        // An upright picture: never so tall that the controls drop off the screen.
+                        val videoHeight = uprightVideoHeight(maxWidth, maxHeight, aspect)
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                            Video(Modifier.fillMaxWidth().height(videoHeight))
+                            ControlBar(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp))
+                            Details()
+                            Lifecycle()
+                        }
                     }
                 }
             }
@@ -1067,7 +1087,7 @@ private fun timeRangeText(start: Double, end: Double?): String {
 
 /** "Reviewed" over the full-screen video: filled while not yet reviewed, with a spinner while it is marked. */
 @Composable
-private fun ReviewedPill(reviewed: Boolean, busy: Boolean, onClick: () -> Unit) {
+private fun ReviewedPill(reviewed: Boolean, busy: Boolean, iconOnly: Boolean = false, onClick: () -> Unit) {
     val bg = if (reviewed) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary
     val fg = if (reviewed) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onPrimary
     Row(
@@ -1075,8 +1095,9 @@ private fun ReviewedPill(reviewed: Boolean, busy: Boolean, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (busy) Spinner(fg, 14.dp)
-        else Icon(if (reviewed) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, null, Modifier.size(16.dp), tint = fg)
-        Text(stringResource(R.string.review_reviewed), color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+        else Icon(if (reviewed) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+            if (iconOnly) stringResource(R.string.review_reviewed) else null, Modifier.size(16.dp), tint = fg)
+        if (!iconOnly) Text(stringResource(R.string.review_reviewed), color = fg, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
     }
 }
 

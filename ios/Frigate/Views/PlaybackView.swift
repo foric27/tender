@@ -97,6 +97,8 @@ struct PlaybackView: View {
     /// iPad and Mac: the video fills the window, with the landscape controls. The same player
     /// keeps playing; only its picture moves.
     @State private var fullscreen = false
+    /// The phone's upright layout, for the height of an upright camera's video.
+    @State private var portraitSize = CGSize.zero
     @State private var showEventsPanel = false
     /// iPhone Duo half folded on a table: video on the upper half, controls and timeline below.
     @State private var tabletop = false
@@ -280,15 +282,19 @@ struct PlaybackView: View {
     private var isLandscape: Bool { verticalSizeClass == .compact && horizontalSizeClass != .regular }
     /// iPad full screen and the Mac: video with a horizontal timeline under it, events beside.
     private var isWide: Bool { horizontalSizeClass == .regular }
+    /// A picture taller than wide (a doorbell): full screen keeps the phone upright (#72).
+    private var isUpright: Bool { (player.videoAspect ?? cameraAspect) < 1 }
+    /// Full screen on a phone held upright: less fits on one line.
+    private var isNarrow: Bool { !isWide && !isLandscape }
 
     var body: some View {
         Group {
             // Into and out of full screen with a cross-fade.
             // Full screen wins over the tabletop layout: chosen there, the video takes the whole screen.
-            if isWide && fullscreen { landscapeBody.onPicture().transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape { landscapeBody.onPicture() } else { portraitBody }
+            if isWide && fullscreen { landscapeBody.onPicture().transition(.opacity) } else if isWide && tabletop { tabletopBody } else if isWide { wideBody.transition(.opacity) } else if isLandscape || fullscreen { landscapeBody.onPicture() } else { portraitBody }
         }
         .onTabletop($tabletop)
-        .statusBarHidden(tabletop)
+        .statusBarHidden(tabletop || fullscreen)
         .keepsScreenOn()
         // Keyboard, as in Frigate: arrows seek, Space plays and pauses; Esc leaves full screen.
         .screenKeys(refresh: [isWide, isLandscape]) {
@@ -343,7 +349,12 @@ struct PlaybackView: View {
             if fullscreen && !isWide { setFullscreen(false) }
         }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen && isWide { setFullscreen(false) } }
-        .onChange(of: isLandscape) { _, landscape in if !landscape && !isWide { fullscreen = false } }
+        // Turned back upright by hand: full screen ends with it, unless the picture is upright too.
+        .onChange(of: isLandscape) { _, landscape in if !landscape && !isWide && !isUpright { fullscreen = false } }
+        // From an upright camera to a wide one in full screen: turn the screen for it.
+        .onChange(of: isUpright) { _, upright in
+            if !upright && fullscreen && isNarrow { rotate(to: .landscapeRight) }
+        }
         // Opened or closed (iPhone Duo) in full screen: opened it stays full screen, closed it is
         // only that when held sideways.
         .onChange(of: isWide) { _, wide in
@@ -563,6 +574,13 @@ struct PlaybackView: View {
         .opacity(map.isEmpty ? 0.4 : 1)
     }
 
+    /// iPhone: an upright camera gets a taller box than 16:9, where it would be a narrow strip,
+    /// as long as the timeline under it keeps its room.
+    private var uprightBoxHeight: CGFloat? {
+        guard !isWide, !tabletop, cameraAspect < 1, portraitSize.width > 0 else { return nil }
+        return max(portraitSize.width * 9 / 16, min(portraitSize.width, portraitSize.height * 0.36))
+    }
+
     private var portraitBody: some View {
         VStack(spacing: 0) {
             header
@@ -596,6 +614,7 @@ struct PlaybackView: View {
                 .ignoresSafeArea(edges: .bottom)
             }
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { portraitSize = $0 }
         .screenBackground()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: overlayToken) {
@@ -902,7 +921,7 @@ struct PlaybackView: View {
                 VideoSpinner()
             }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
+        .modifier(VideoBox(height: uprightBoxHeight))
         .frame(maxWidth: .infinity)
         .background(Color.black)
         .overlay(alignment: .topLeading) {
@@ -1884,6 +1903,14 @@ struct PlaybackTimeline: View {
     }
 }
 
+/// The video's box: a fixed height, or else 16:9.
+private struct VideoBox: ViewModifier {
+    let height: CGFloat?
+    func body(content: Content) -> some View {
+        if let height { content.frame(height: height) } else { content.aspectRatio(16 / 9, contentMode: .fit) }
+    }
+}
+
 // MARK: - Landscape
 
 extension PlaybackView {
@@ -1959,7 +1986,7 @@ extension PlaybackView {
         if !isWide {
             // iPhone: full screen is the landscape view; turn the screen for it.
             fullscreen = on
-            rotate(to: on ? .landscapeRight : .portrait)
+            if !(on && isUpright) { rotate(to: on ? .landscapeRight : .portrait) }
             keepOverlay()
             return
         }
@@ -1974,9 +2001,18 @@ extension PlaybackView {
         }
     }
 
+    private var overlayTimeLabel: some View {
+        timeLabel
+            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(.black.opacity(0.55), in: Capsule())
+            .onPicture()
+    }
+
     private var landscapeOverlay: some View {
         VStack(spacing: 0) {
-            // Top bar
+            // Top bar; upright on two lines.
+            VStack(spacing: 4) {
             HStack(spacing: 12) {
                 if fullscreen {
                     FullscreenButton(isOn: true, size: 40) { setFullscreen(false) }
@@ -1989,18 +2025,26 @@ extension PlaybackView {
                 }
                 Stable(key: [camera, conn?.server.name ?? ""] + (conn?.cameras.map(\.name) ?? [])) { cameraMenu }.stable()
                     .simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
-                Spacer()
-                timeLabel
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.black.opacity(0.55), in: Capsule())
-                    .onPicture()
-                ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: 26) }
+                Spacer(minLength: 0)
+                if !isNarrow {
+                    overlayTimeLabel
+                    ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: 26) }
+                }
                 qualityMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
                 Button { showDatePicker = true; keepOverlay() } label: {
                     Image(systemName: "calendar").font(.system(size: 19)).foregroundStyle(Theme.text).frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Pick date")
+            }
+            if isNarrow {
+                HStack(spacing: 6) {
+                    overlayTimeLabel
+                    ForEach(currentReview?.labels ?? [], id: \.self) { LabelIcon(label: $0, size: 26) }
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 28)
+                .padding(.horizontal, 8).padding(.bottom, 8)
+            }
             }
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 8)
@@ -2021,20 +2065,26 @@ extension PlaybackView {
                     clipRangeBar(r, onVideo: true)
                         .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
                 } else {
-                HStack(spacing: 8) {
+                // Upright the buttons fill the line, so the other cameras get their own above it.
+                if isNarrow && (conn?.cameras.count ?? 0) > 1 {
+                    cameraStrip(height: 40, onVideo: true, margin: 12).padding(.bottom, 4)
+                }
+                HStack(spacing: isNarrow ? 0 : 8) {
                     // The same buttons as in the bar under the video.
-                    PlaybackBarButtons(player: player, spread: false, togglePlay: togglePlay, gap: false) { EmptyView() }
+                    PlaybackBarButtons(player: player, spread: isNarrow, togglePlay: togglePlay, gap: false) { EmptyView() }
                         .disabled(map.isEmpty)
                         .opacity(map.isEmpty ? 0.4 : 1)
                     // The other cameras at this moment, in the room the buttons leave.
-                    Group {
-                        if (conn?.cameras.count ?? 0) > 1 {
-                            cameraStrip(height: isWide ? 40 : 32, onVideo: true, margin: 8)
-                        } else {
-                            Spacer(minLength: 0)
+                    if !isNarrow {
+                        Group {
+                            if (conn?.cameras.count ?? 0) > 1 {
+                                cameraStrip(height: isWide ? 40 : 32, onVideo: true, margin: 8)
+                            } else {
+                                Spacer(minLength: 0)
+                            }
                         }
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
                     PlaybackBarButton(systemImage: "list.bullet", label: "Events", spread: false) {
                         withAnimation(.easeOut(duration: 0.2)) { showEventsPanel = true }
                         keepOverlay()

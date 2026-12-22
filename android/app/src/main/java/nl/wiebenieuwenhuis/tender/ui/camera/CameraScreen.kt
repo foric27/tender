@@ -272,14 +272,20 @@ fun CameraScreen(route: CameraRoute) {
     val phoneLandscape = isPhoneLandscape()
     /** A TV: the video fills the screen, as on a phone held sideways; the remote works the controls. */
     val tv = Tv.isTv
-    var filling by remember { mutableStateOf(route.fill) }   // tablet: video fills the window
+    // Tablet: the video fills the window. Phone: an upright picture (a doorbell) fills the upright
+    // screen, which suits it better than turning the phone (#72).
+    var filling by remember { mutableStateOf(route.fill) }
+    val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
+    val upright = aspect < 1f
     // Swapped for the next camera with the arrow keys while filling the window: that one fills
     // it too, so leaving does not bring the bars back.
     var handingOverFill by remember { mutableStateOf(false) }
     var turnedForFullscreen by remember { mutableStateOf(route.turned) } // phone turned by the button
     // Swapped for another camera while turned by the button: that one stays in full screen.
     var handingOverTurn by remember { mutableStateOf(false) }
-    val landscapeLayout = phoneLandscape || (wide && filling) || tv
+    val landscapeLayout = phoneLandscape || filling || tv
+    /** Full screen on a phone held upright: less fits on one line. */
+    val narrow = !wide && !phoneLandscape && !tv
 
     var canTalk by remember { mutableStateOf(false) }
     var showPtz by remember { mutableStateOf(false) }
@@ -382,8 +388,6 @@ fun CameraScreen(route: CameraRoute) {
     }
     // Full screen on a phone (however it got there): no system bars.
     LaunchedEffect(landscapeLayout) { setSystemBars(hidden = landscapeLayout) }
-    // Turned upright again by hand: no longer "turned for full screen".
-    LaunchedEffect(phoneLandscape) { if (!phoneLandscape) turnedForFullscreen = false }
     // Leaving for the background ends a manual recording, as on iOS.
     DisposableEffect(lifecycleOwner) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) stopManualRecording() }
@@ -445,13 +449,15 @@ fun CameraScreen(route: CameraRoute) {
             }
         } finally { recordBusy = false }
     }
-    /** Phone: turn sideways (full screen) or back upright. Tablet: fill the window. */
+    /** Phone: turn sideways (full screen) or back upright. Tablet, or an upright picture: fill the window. */
     fun setFullscreen(on: Boolean) {
         val activity = MainActivity.current
-        if (wide) {
+        if (wide || (upright && !phoneLandscape)) {
             filling = on
             AppChrome.immersive = on
         } else if (activity != null) {
+            // An upright picture that filled the screen, turned sideways by hand: this ends both.
+            if (!on && filling) { filling = false; AppChrome.immersive = false }
             turnedForFullscreen = on
             activity.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             // Back upright: let the sensor decide again a moment later (turning the phone gives full screen).
@@ -460,6 +466,17 @@ fun CameraScreen(route: CameraRoute) {
         keepOverlay()
     }
     BackHandler(enabled = filling || turnedForFullscreen) { setFullscreen(false) }
+    LaunchedEffect(phoneLandscape, upright) {
+        if (wide || tv) return@LaunchedEffect
+        when {
+            // Swiped in full screen from an upright camera to a wide one: turn the screen for it;
+            // once it is turned, that is its full screen.
+            filling && !upright -> if (phoneLandscape) { filling = false; AppChrome.immersive = false } else setFullscreen(true)
+            // Turned upright again by hand: no longer "turned for full screen", but an upright
+            // picture is full screen that way too.
+            !phoneLandscape && turnedForFullscreen -> { turnedForFullscreen = false; if (upright) { filling = true; AppChrome.immersive = true } }
+        }
+    }
     // Opened filling the window (the previous camera filled it), or on a TV: keep the rail out of the way.
     LaunchedEffect(Unit) { if (filling || tv) AppChrome.immersive = true }
     nl.wiebenieuwenhuis.tender.ui.TvVideoScreen()
@@ -471,8 +488,10 @@ fun CameraScreen(route: CameraRoute) {
      */
     fun switchTo(name: String) {
         handingOverFill = landscapeLayout
-        handingOverTurn = turnedForFullscreen && phoneLandscape
-        nav.navigate(CameraRoute(route.serverId, name, fill = filling, turned = handingOverTurn)) {
+        val turned = turnedForFullscreen && phoneLandscape
+        // Also from an upright picture: the next camera may be turning the screen already.
+        handingOverTurn = turned || (filling && !wide)
+        nav.navigate(CameraRoute(route.serverId, name, fill = filling, turned = turned)) {
             popUpTo<CameraRoute> { inclusive = true }
         }
     }
@@ -499,7 +518,6 @@ fun CameraScreen(route: CameraRoute) {
     // TV: the controls stay up while a panel (stream, more) is open, and a while after.
     LaunchedEffect(nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.panel) { if (tv) { menuOpen = nl.wiebenieuwenhuis.tender.ui.tv.TvChrome.panel != null; keepOverlay() } }
 
-    val aspect = if (player.videoWidth > 0) (player.videoWidth / player.videoHeight).toFloat() else camera.aspectRatio
     val subtitle = buildList {
         add(conn.server.name)
         if (player.videoWidth > 0) add("${player.videoWidth.toInt()} × ${player.videoHeight.toInt()}")
@@ -723,28 +741,41 @@ fun CameraScreen(route: CameraRoute) {
                 // The same full screen as every video screen: the way out at the top left, the
                 // camera's own choices along the top, the buttons in one row at the bottom.
                 val leaves = turnedForFullscreen || filling
+                val chips: @Composable () -> Unit = {
+                    StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
+                    if (streams.size > 1) StreamChip(streams.map { it.title to it.name }, player.stream, Modifier,
+                        onOpen = { streamMenuOpen = true; keepOverlay() }, onClose = { streamMenuOpen = false; keepOverlay() }) { s ->
+                        pickStream(s)
+                    }
+                    Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                }
                 FullscreenControls(
                     overlayVisible, exitsFullscreen = leaves,
                     onExit = { if (leaves) setFullscreen(false) else nav.popBackStack() },
+                    // Upright: the objects and the chips on a line of their own.
+                    second = if (!narrow) null else ({
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            objects.forEach { LabelIcon(it, size = 22.dp) }
+                            androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) { chips() }
+                        }
+                    }),
                     top = {
                         FullscreenTitle(camera.displayName, subtitle, Modifier.weight(1f))
-                        StatusChips(conn, camera, recordingNow, manualEventId != null, manualStarted)
-                        if (streams.size > 1) StreamChip(streams.map { it.title to it.name }, player.stream, Modifier,
-                            onOpen = { streamMenuOpen = true; keepOverlay() }, onClose = { streamMenuOpen = false; keepOverlay() }) { s ->
-                            pickStream(s)
-                        }
-                        Clock(recordingNow == true && !conn.isRecordSwitchedOff(camera))
+                        if (!narrow) chips()
                         MoreMenu(Color.White)
                     },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { LiveButtons(spread = false) }
                         Spacer(Modifier.weight(1f))
-                        objects.forEach { LabelIcon(it, size = 22.dp) }
+                        if (!narrow) objects.forEach { LabelIcon(it, size = 22.dp) }
                         OutlinedButton(onClick = { nav.navigate(PlaybackRoute(route.serverId, route.camera, startOfToday())) },
                             modifier = Modifier.focusRequester(controlsFocus),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.55f))) {
-                            Icon(Icons.Outlined.History, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.playback), maxLines = 1)
+                            // Upright only the icon fits beside the buttons.
+                            Icon(Icons.Outlined.History, if (narrow) stringResource(R.string.playback) else null, Modifier.size(18.dp))
+                            if (!narrow) { Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.playback), maxLines = 1) }
                         }
                     }
                 }

@@ -191,6 +191,10 @@ fun PlaybackScreen(route: PlaybackRoute) {
     val landscape = nl.wiebenieuwenhuis.tender.ui.components.isPhoneLandscape() || (!wide && !tallEnough)
     /** A TV: always the full-screen view, with controls the remote moves through. */
     val tv = Tv.isTv
+    /** Taller than wide (a doorbell): full screen keeps the phone upright (#72). */
+    val upright = (player.videoAspect.takeIf { it > 0f } ?: state.cameraConfig?.aspectRatio ?: (16f / 9f)) < 1f
+    /** Full screen on a phone held upright: less fits on one line. */
+    val narrow = !wide && !landscape && !tv
 
     var showCalendar by remember { mutableStateOf(false) }
     var saveRequest by remember { mutableStateOf<SaveToFrigateRequest?>(null) }
@@ -216,17 +220,23 @@ fun PlaybackScreen(route: PlaybackRoute) {
         delay(4000)
         state.overlayVisible = false
     }
-    // Phone: leaving the landscape view (turned upright) ends full screen.
-    LaunchedEffect(landscape) { if (!landscape && !wide) state.fullscreen = false }
+    // Phone: leaving the landscape view (turned upright) ends full screen, unless the picture is
+    // upright too.
+    LaunchedEffect(landscape) { if (!landscape && !wide && !upright) state.fullscreen = false }
+    // From an upright camera to a wide one in full screen: turn the screen for it.
+    LaunchedEffect(upright) { if (!upright && state.fullscreen && narrow) turnForFullscreen(activity, true) }
 
-    val immersive = landscape || (wide && state.fullscreen) || tv
+    val immersive = landscape || state.fullscreen || tv
     nl.wiebenieuwenhuis.tender.ui.TvVideoScreen()
     LaunchedEffect(immersive) {
         AppChrome.immersive = immersive
         activity?.let { setSystemBarsHidden(it, immersive) }
     }
+    // Live opened from full screen takes it over (the turn, no system bars): not undone here.
+    val handingOver = remember { booleanArrayOf(false) }
     DisposableEffect(Unit) {
         onDispose {
+            if (handingOver[0]) return@onDispose
             AppChrome.immersive = false
             activity?.let {
                 setSystemBarsHidden(it, false)
@@ -243,7 +253,7 @@ fun PlaybackScreen(route: PlaybackRoute) {
         state.keepOverlay()
         if (!wide) {
             // Phone: full screen is the landscape view; turn the screen for it, and back.
-            turnForFullscreen(activity, on)
+            turnForFullscreen(activity, on, upright)
         }
     }
     BackHandler(state.showEventsPanel) { state.showEventsPanel = false }
@@ -295,10 +305,12 @@ fun PlaybackScreen(route: PlaybackRoute) {
         openLive = {
             // Turned sideways by the full-screen button: the live camera takes over that turn and
             // turns back when left. This screen stays behind in its tab, so it cannot.
-            val turned = state.fullscreen && !wide
-            if (turned) state.fullscreen = false
+            // In full screen with an upright picture: the live camera fills the upright screen too.
+            val turned = state.fullscreen && !wide && !narrow
+            val fill = state.fullscreen && narrow
+            handingOver[0] = turned || fill
             selectTab(nav, LiveTab)
-            nav.navigate(CameraRoute(route.serverId, state.camera, turned = turned))
+            nav.navigate(CameraRoute(route.serverId, state.camera, fill = fill, turned = turned))
         },
         pickDay = { showCalendar = true },
         setFullscreen = ::setFullscreen,
@@ -330,7 +342,7 @@ fun PlaybackScreen(route: PlaybackRoute) {
         when {
             tv -> TvPlaybackBody(state, actions, tvEvents)
             // Over the video: dark, also when the app is light.
-            (wide && state.fullscreen) || landscape -> nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { LandscapeBody(state, exporter, actions, wide) }
+            state.fullscreen || landscape -> nl.wiebenieuwenhuis.tender.ui.theme.DarkTheme { LandscapeBody(state, exporter, actions, wide, narrow) }
             wide -> WideBody(state, exporter, actions)
             else -> PortraitBody(state, exporter, actions)
         }
@@ -482,8 +494,14 @@ private fun PortraitBody(state: PlaybackState, exporter: ClipExporter, actions: 
         // The timeline runs on to the bottom of the screen, under the navigation bar, as content
         // that scrolls does; the lists stop above it.
         val bottom = padding.calculateBottomPadding()
-        Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
-            VideoArea(state, large = false, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+        BoxWithConstraints(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
+        // An upright camera gets a taller box than 16:9, where it would be a narrow strip, as long
+        // as the timeline under it keeps its room.
+        val videoHeight = (maxWidth * 9f / 16f).let { h ->
+            if ((state.cameraConfig?.aspectRatio ?: 1f) < 1f) maxOf(h, minOf(maxWidth, maxHeight * 0.36f)) else h
+        }
+        Column(Modifier.fillMaxSize()) {
+            VideoArea(state, large = false, Modifier.fillMaxWidth().height(videoHeight))
             ControlBar(state, exporter, actions, wide = false, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp))
             PlaybackCameraStrip(state, 50.dp, Modifier.padding(top = 10.dp))
             TabBar(listOf(PlaybackState.Tab.Events, PlaybackState.Tab.Timeline, PlaybackState.Tab.Detail), state.tab, { state.tab = it },
@@ -504,6 +522,7 @@ private fun PortraitBody(state: PlaybackState, exporter: ClipExporter, actions: 
                     onClipMove = state::showClipEdge,
                 )
             }
+        }
         }
     }
 }
@@ -1199,9 +1218,14 @@ private fun TvPlaybackBody(state: PlaybackState, actions: PlaybackActions, openE
  * playback without touches.
  */
 @Composable
-private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions: PlaybackActions, wide: Boolean) {
+private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions: PlaybackActions, wide: Boolean, narrow: Boolean) {
     val player = state.player
     val nav = LocalNav.current
+    val timeAndLabels: @Composable () -> Unit = {
+        if (!state.map.isEmpty) TimeLabel(state, Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp), 13)
+        for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 26.dp)
+    }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         ZoomableVideo(player, Modifier.fillMaxSize(), key = state.camera) { state.toggleOverlay() }
         if (state.scrubTime != null || state.preview.showing) PreviewSurface(state.preview, Modifier.fillMaxSize())
@@ -1217,12 +1241,13 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
                 else -> ({ nav.popBackStack(); Unit })
             },
             modifier = Modifier.onTvFocusMoved { state.keepOverlay() },
+            // Upright: the time and the objects on a line of their own.
+            second = if (!narrow) null else ({
+                Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { timeAndLabels() }
+            }),
             top = {
-                CameraMenu(state, onVideo = true)
-                Spacer(Modifier.weight(1f))
-                if (!state.map.isEmpty) TimeLabel(state, Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp), 13)
-                for (l in state.currentReview?.labels ?: emptyList()) LabelIcon(l, size = 26.dp)
+                Box(Modifier.weight(1f)) { CameraMenu(state, onVideo = true) }
+                if (!narrow) timeAndLabels()
                 QualityMenu(state)
                 IconButton(onClick = { actions.pickDay(); state.keepOverlay() }) {
                     Icon(Icons.Outlined.CalendarMonth, stringResource(R.string.playback_pick_date), tint = Color.White)
@@ -1232,12 +1257,16 @@ private fun LandscapeBody(state: PlaybackState, exporter: ClipExporter, actions:
         ) {
             // The buttons, with the other cameras at this moment in the room they leave.
             val clip = state.clipRange
+            // Upright the buttons fill the line, so the other cameras get their own above it.
+            if (clip == null && narrow) PlaybackCameraStrip(state, 40.dp, Modifier.fillMaxWidth().padding(bottom = 4.dp), onVideo = true, margin = 0.dp, onUse = state::keepOverlay)
             if (clip != null) SpanBar(state, exporter, actions, clip, onVideo = true)
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlaybackBarButtons(player, spread = false, gap = false, enabled = !state.map.isEmpty, togglePlay = state::togglePlay,
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 0.dp else 8.dp)) {
+                PlaybackBarButtons(player, if (narrow) Modifier.weight(1f) else Modifier, spread = narrow, gap = false,
+                    enabled = !state.map.isEmpty, togglePlay = state::togglePlay,
                     playModifier = Modifier.focusRequester(state.controlsFocus), onUse = state::keepOverlay,
                     onMenuOpen = { state.menusOpen++ }, onMenuClose = { state.menusOpen-- })
-                if ((state.conn?.cameras?.size ?: 0) > 1) {
+                if (narrow) Unit
+                else if ((state.conn?.cameras?.size ?: 0) > 1) {
                     PlaybackCameraStrip(state, if (wide) 40.dp else 32.dp, Modifier.weight(1f), onVideo = true, margin = 8.dp, onUse = state::keepOverlay)
                 } else Spacer(Modifier.weight(1f))
                 BarButton(Icons.AutoMirrored.Filled.List, stringResource(R.string.playback_events), spread = false) {

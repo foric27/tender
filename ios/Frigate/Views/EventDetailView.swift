@@ -88,7 +88,7 @@ struct EventDetailView: View {
             if fullscreen || (isLandscape && !tabletop) { landscapeBody.onPicture().transition(.opacity) } else if tabletop { tabletopBody } else { portraitBody.transition(.opacity) }
         }
         .onTabletop($tabletop)
-        .statusBarHidden(tabletop)
+        .statusBarHidden(tabletop || fullscreen)
         .keepsScreenOn()
         // Keyboard, as in Frigate's player: arrows seek, Space plays and pauses; Esc leaves
         // full screen or goes back.
@@ -138,7 +138,8 @@ struct EventDetailView: View {
             }
         }
         // Turned back upright by hand: full screen on the phone ends with it.
-        .onChange(of: isLandscape) { _, landscape in if !landscape && fullscreen && turnsForFullscreen { fullscreen = false } }
+        // An upright picture is full screen that way too, so it stays.
+        .onChange(of: isLandscape) { _, landscape in if !landscape && fullscreen && turnsForFullscreen && !isUpright { fullscreen = false } }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen { setFullscreen(false) } }
         // Closed (iPhone Duo) in full screen: the phone's layout is full screen when held sideways.
         .onChange(of: horizontalSizeClass) { _, size in if size != .regular && fullscreen { setFullscreen(false) } }
@@ -256,13 +257,18 @@ struct EventDetailView: View {
     /// iPhone (not half folded): full screen is the landscape view, as in playback.
     private var turnsForFullscreen: Bool { horizontalSizeClass != .regular && !tabletop }
 
+    /// A picture taller than wide (a doorbell): full screen keeps the phone upright (#72).
+    private var isUpright: Bool {
+        (player.videoAspect ?? conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9) < 1
+    }
+
     private func setFullscreen(_ on: Bool) {
         // The controls show on the way in, so the way back out is in view.
         overlayVisible = true
         if turnsForFullscreen {
             // iPhone: turn the screen, as playback does; turning it back by hand ends it too.
             fullscreen = on
-            rotate(to: on ? .landscapeRight : .portrait)
+            if !(on && isUpright) { rotate(to: on ? .landscapeRight : .portrait) }
             keepOverlay()
             return
         }
@@ -279,8 +285,20 @@ struct EventDetailView: View {
         }
     }
 
+    /// Full screen on a phone held upright: no room for everything on one line at the top.
+    private var isNarrow: Bool { horizontalSizeClass != .regular && !isLandscape }
+
+    private var overlayTimeLabel: some View {
+        timeLabel
+            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(.black.opacity(0.55), in: Capsule())
+            .onPicture()
+    }
+
     private var landscapeOverlay: some View {
         VStack(spacing: 0) {
+            VStack(spacing: 4) {
             HStack(spacing: 10) {
                 if fullscreen {
                     FullscreenButton(isOn: true, size: 40) { setFullscreen(false) }
@@ -297,20 +315,14 @@ struct EventDetailView: View {
                     Text(timeRange).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                 }
                 .lineLimit(1)
-                ForEach(shownLabels, id: \.self) { LabelTag(label: $0, size: 12) }
-                Spacer()
-                if videoShowing {
-                    timeLabel
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(.black.opacity(0.55), in: Capsule())
-                        .onPicture()
-                }
+                if !isNarrow { ForEach(shownLabels, id: \.self) { LabelTag(label: $0, size: 12) } }
+                Spacer(minLength: 0)
+                if videoShowing && !isNarrow { overlayTimeLabel }
                 Button { Task { await markReviewed() }; keepOverlay() } label: {
                     HStack(spacing: 5) {
                         if reviewing { ProgressView().controlSize(.small).tint(Theme.onColor) }
                         else { Image(systemName: isReviewed ? "checkmark.circle.fill" : "checkmark.circle") }
-                        Text("Reviewed")
+                        if !isNarrow { Text("Reviewed") }
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(isReviewed ? Theme.textSecondary : Theme.onColor)
@@ -319,6 +331,7 @@ struct EventDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isReviewed || reviewing)
+                .accessibilityLabel("Reviewed")
                 Button { Task { await download() }; keepOverlay() } label: {
                     Group {
                         if downloading { ProgressView().tint(.white) } else { Image(systemName: "square.and.arrow.up") }
@@ -336,6 +349,15 @@ struct EventDetailView: View {
                     .disabled(deleting)
                     .accessibilityLabel("Delete")
                 }
+            }
+            if isNarrow {
+                HStack(spacing: 6) {
+                    ForEach(shownLabels, id: \.self) { LabelTag(label: $0, size: 12) }
+                    Spacer(minLength: 0)
+                    overlayTimeLabel.opacity(videoShowing ? 1 : 0)
+                }
+                .padding(.horizontal, 8).padding(.bottom, 8)
+            }
             }
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 8)
@@ -410,6 +432,8 @@ struct EventDetailView: View {
         .onChange(of: player.isPlaying) { _, playing in if playing { videoAppeared = true } }
         .aspectRatio(conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9, contentMode: .fit)
         .frame(maxWidth: .infinity)
+        .modifier(UprightVideoHeight(active: horizontalSizeClass != .regular && !tabletop
+            && (conn?.config?.cameras[item.camera]?.aspectRatio ?? 16 / 9) < 1))
         .background(Color.black)
         // Rounded beside the details (iPad, Mac).
         .clipShape(RoundedRectangle(cornerRadius: horizontalSizeClass == .regular && !tabletop ? 12 : 0))
@@ -1051,5 +1075,14 @@ struct EventDetailView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// In a scrolling page: an upright picture takes part of the page's height, so the controls
+/// under it stay in view. At full width it would push them off the screen.
+struct UprightVideoHeight: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        if active { content.containerRelativeFrame(.vertical) { height, _ in height * 0.62 } } else { content }
     }
 }

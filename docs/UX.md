@@ -117,7 +117,9 @@ screen breaks one, it is a bug.
 - Content that scrolls runs to the bottom of the screen, under the floating tab bar, and on
   iOS 26 shrinks the tab bar while scrolling down, also in custom timelines that scroll by drag.
   On a timeline, which has no top to reach, scrolling up brings the tab bar back.
-- Full screen on an iPhone in portrait turns to landscape; leaving full screen returns to portrait.
+- Full screen on a phone in portrait turns to landscape; leaving full screen returns to portrait.
+  A picture taller than wide (a doorbell) fills the upright screen instead and the phone is not
+  turned. Turning the phone by hand still works, and going on to a wide camera turns the screen.
 
 ## Video
 
@@ -160,6 +162,10 @@ so a change to one is checked on all of them.
   row of the same icons on a gradient from clear to dark, with the seek line or timeline under it.
   No cards or boxes, no buttons stretched across the width, no column of buttons at the side.
   The overlay hides after 4 seconds of playback and a tap brings it back.
+  On an upright phone (an upright picture) the time, chips and objects get a second line under the
+  title, and Playback's other cameras a line above the buttons.
+- An upright picture on a phone page gets a taller box than 16:9, but never so tall that the
+  controls under it leave the screen.
 - The screen stays on while a video screen is open, playing or paused. There is no setting for it.
 - Check a change to the controls on iPhone portrait and landscape, iPad and Mac, on each video
   screen, before calling it done.

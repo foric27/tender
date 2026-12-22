@@ -579,6 +579,8 @@ struct ExportPlayerView: View {
     private var isLandscape: Bool { verticalSizeClass == .compact && sizeClass != .regular }
     /// iPhone: full screen is the landscape view, as in playback.
     private var turnsForFullscreen: Bool { sizeClass != .regular }
+    /// A picture taller than wide (a doorbell): full screen keeps the phone upright (#72).
+    private var isUpright: Bool { (player.videoAspect ?? camera?.aspectRatio ?? 16 / 9) < 1 }
 
     var body: some View {
         Group {
@@ -616,7 +618,8 @@ struct ExportPlayerView: View {
             }
         }
         // Turned back upright by hand: full screen on the phone ends with it.
-        .onChange(of: isLandscape) { _, landscape in if !landscape && fullscreen && turnsForFullscreen { fullscreen = false } }
+        // An upright picture is full screen that way too, so it stays.
+        .onChange(of: isLandscape) { _, landscape in if !landscape && fullscreen && turnsForFullscreen && !isUpright { fullscreen = false } }
         .onChange(of: model.immersive) { _, on in if !on && fullscreen && !turnsForFullscreen { setFullscreen(false) } }
         .modifier(RenameAlert(target: $renaming, name: $newName) { entry, newValue in
             Task {
@@ -686,7 +689,7 @@ struct ExportPlayerView: View {
         if turnsForFullscreen {
             // iPhone: turn the screen, as playback does; turning it back by hand ends it too.
             fullscreen = on
-            rotate(to: on ? .landscapeRight : .portrait)
+            if !(on && isUpright) { rotate(to: on ? .landscapeRight : .portrait) }
             return
         }
         // Mac: the window animates into full screen itself; animating the layout as well made
@@ -797,6 +800,7 @@ struct ExportPlayerView: View {
         }
         .aspectRatio(camera?.aspectRatio ?? 16 / 9, contentMode: .fit)
         .frame(maxWidth: .infinity)
+        .modifier(UprightVideoHeight(active: (camera?.aspectRatio ?? 16 / 9) < 1))
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: sizeClass == .regular ? 12 : 0))
         // Only the time on the picture, fading with the controls, as on the other video screens.

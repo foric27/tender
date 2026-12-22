@@ -46,7 +46,8 @@ struct CameraView: View {
     /// the next camera.
     @State private var pictureZoomed = false
     @State private var snapshotBusy = false
-    /// The phone was turned to landscape by the full-screen button (not by hand).
+    /// Full screen by the button, not by turning the phone: it turned the phone to landscape, or
+    /// for an upright picture kept it upright.
     @State private var turnedForFullscreen: Bool
     /// Screens on the navigation stacks when this one appeared: more when it disappears means a
     /// screen was opened on top of it, fewer that this one was closed.
@@ -108,7 +109,7 @@ struct CameraView: View {
 
     var body: some View {
         Group {
-            if isLandscape, let conn, let client = conn.client, let camera {
+            if isLandscape || (turnedForFullscreen && !isWide), let conn, let client = conn.client, let camera {
                 landscapeBody(conn: conn, client: client, camera: camera).onPicture()
             } else {
                 portraitBody
@@ -198,7 +199,10 @@ struct CameraView: View {
             switchingOn = false
         }
         // Turned back to portrait by hand: no longer "full screen".
-        .onChange(of: isLandscape) { _, landscape in if !landscape { turnedForFullscreen = false } }
+        // An upright picture is full screen that way too, so it stays.
+        .onChange(of: isLandscape) { _, landscape in if !landscape && !isUprightCamera { turnedForFullscreen = false } }
+        // Swiped from an upright camera to a wide one in full screen: turn the screen for it.
+        .onAppear { if turnedForFullscreen && isNarrow && !isUprightCamera { setPhoneFullscreen(true) } }
         .onChange(of: AppVisibility.shared.isVisible) { _, visible in
             // Stop when it cannot be seen (in the background; on the Mac also a covered or
             // minimised window), start fresh when it can; picture in picture keeps it running.
@@ -691,6 +695,7 @@ struct CameraView: View {
                     .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
             }
                 VStack(spacing: 0) {
+                    VStack(spacing: 4) {
                     HStack(spacing: 12) {
                         if turnedForFullscreen {
                             // Turned sideways by the full-screen button: this turns it back.
@@ -705,12 +710,19 @@ struct CameraView: View {
                             Text(camera.displayName).font(.system(size: 17, weight: .semibold))
                             Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                         }
-                        Spacer()
-                        recBadge
-                        SwitchedOffChips(conn: conn, camera: camera)
-                        streamChip.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
-                        clock(size: 13)
+                        Spacer(minLength: 0)
+                        if !isNarrow { fullscreenChips(conn: conn, camera: camera) }
                         moreMenu.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
+                    }
+                    // Upright: the chips on a line of their own.
+                    if isNarrow {
+                        HStack(spacing: 8) {
+                            ForEach(conn.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: 22) }
+                            Spacer(minLength: 0)
+                            fullscreenChips(conn: conn, camera: camera)
+                        }
+                        .padding(.bottom, 8)
+                    }
                     }
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 8)
@@ -722,8 +734,8 @@ struct CameraView: View {
 
                     // One row at the bottom, as in playback's full screen: the same icons as under
                     // the video in portrait, on a shade that fades in from the picture.
-                    HStack(spacing: 8) {
-                        HStack(spacing: 4) {
+                    HStack(spacing: isNarrow ? 0 : 8) {
+                        HStack(spacing: isNarrow ? 0 : 4) {
                             controlButton(player.muted ? "speaker.slash" : "speaker.wave.2", "Audio", active: !player.muted,
                                           enabled: player.hasAudio || player.activeMode != "mjpeg", spread: false) { toggleSound() }
                             if canTalk {
@@ -753,15 +765,18 @@ struct CameraView: View {
                         .disabled(!cameraOn)
                         .opacity(cameraOn ? 1 : 0.4)
                         .simultaneousGesture(TapGesture().onEnded { keepOverlay() })
-                        Spacer()
-                        let objects = conn.activeObjects[camera.name] ?? []
-                        ForEach(objects, id: \.self) { LabelIcon(label: $0, size: 22) }
+                        Spacer(minLength: 0)
+                        if !isNarrow { ForEach(conn.activeObjects[camera.name] ?? [], id: \.self) { LabelIcon(label: $0, size: 22) } }
                         // On this screen's own stack, as in portrait: back returns here, still in
                         // full screen. (It used to open in Explore, where back left the app in
                         // landscape on a screen made for portrait.)
                         NavigationLink(value: PlaybackRoute(serverID: route.serverID, camera: route.camera,
                                                             day: Calendar.current.startOfDay(for: Date()))) {
-                            Label("Playback", systemImage: "clock.arrow.circlepath")
+                            // Upright only the icon fits beside the buttons.
+                            Group {
+                                if isNarrow { Image(systemName: "clock.arrow.circlepath").accessibilityLabel("Playback") }
+                                else { Label("Playback", systemImage: "clock.arrow.circlepath") }
+                            }
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Theme.accent)
                                 .padding(.horizontal, 14).padding(.vertical, 8)
@@ -794,6 +809,15 @@ struct CameraView: View {
             if pointerOnControls { overlayToken += 1; return }
             withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
         }
+    }
+
+    /// What full screen says at the top besides the name: recording, switched off, stream, time.
+    @ViewBuilder
+    private func fullscreenChips(conn: ServerConnection, camera: CameraConfig) -> some View {
+        recBadge
+        SwitchedOffChips(conn: conn, camera: camera)
+        streamChip.simultaneousGesture(TapGesture().onEnded { menuOpen = true; keepOverlay() })
+        clock(size: 13)
     }
 
     private func toggleOverlay() {
@@ -865,6 +889,10 @@ struct CameraView: View {
 
     /// A picture taller than wide: a hallway view, a doorbell.
     private func isUpright(_ camera: CameraConfig) -> Bool { videoAspect(camera) < 1 }
+    /// Full screen of an upright picture keeps the phone upright (#72).
+    private var isUprightCamera: Bool { camera.map { isUpright($0) } ?? false }
+    /// Full screen on a phone held upright: less fits on one line.
+    private var isNarrow: Bool { !isWide && !isLandscape }
 
     /// A panoramic camera on a phone held upright: a 16:9 box, filled and panned. Wide screens
     /// (iPad, Mac, an open iPhone Duo) have room for the whole picture.
@@ -903,7 +931,7 @@ struct CameraView: View {
         let order = LiveView.cameraOrder(of: conn, around: route.camera)
         guard order.count > 1, let i = order.firstIndex(of: route.camera) else { return }
         let next = CameraRoute(serverID: route.serverID, camera: order[(i + step + order.count) % order.count], fill: filling,
-                               turned: turnedForFullscreen && isLandscape)
+                               turned: turnedForFullscreen && !isWide)
         handingOverFill = filling
         handingOverTurn = next.turned
         if model.openCamera != nil { model.openCamera = next }
@@ -1067,10 +1095,11 @@ struct CameraView: View {
 
     private func setPhoneFullscreen(_ on: Bool) {
         turnedForFullscreen = on
+        keepOverlay()
+        if on && isUprightCamera { return }
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: on ? .landscapeRight : .portrait)) { _ in }
         }
-        keepOverlay()
     }
 
     /// Turns the sound on or off and remembers it for the next camera opened.

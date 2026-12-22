@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,6 +83,7 @@ import nl.wiebenieuwenhuis.tender.ui.playback.ControlCard
 import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenControls
 import nl.wiebenieuwenhuis.tender.ui.playback.FullscreenTitle
 import nl.wiebenieuwenhuis.tender.ui.playback.OrientationUnlock
+import nl.wiebenieuwenhuis.tender.ui.playback.uprightVideoHeight
 import nl.wiebenieuwenhuis.tender.ui.playback.PlaybackBarButtons
 import nl.wiebenieuwenhuis.tender.ui.playback.RecordingPlayer
 import nl.wiebenieuwenhuis.tender.ui.playback.setSystemBarsHidden
@@ -148,8 +149,11 @@ private fun ExportPlayer(entry: ExportEntry) {
     /** Menus in the controls that are open (the speed); the controls stay while one is. */
     var menusOpen by remember { mutableIntStateOf(0) }
 
-    // Full screen: on a tablet the video fills the window; on a phone it is the landscape view, and
-    // the button turns the screen for it, as on the other video screens.
+    // Full screen: on a tablet the video fills the window; on a phone it is the landscape view (for
+    // an upright picture the upright screen), and the button turns the screen for it, as on the
+    // other video screens.
+    val aspect = camera?.aspectRatio ?: (16f / 9f)
+    val upright = aspect < 1f
     val activity = LocalActivity.current
     val tablet = isWideLayout()
     val phoneLandscape = isPhoneLandscape()
@@ -162,11 +166,11 @@ private fun ExportPlayer(entry: ExportEntry) {
         overlayVisible = true
         overlayToken++
         fullscreen = on
-        if (!tablet) { turnForFullscreen(activity, on); turned[0] = on }
+        if (!tablet) { turnForFullscreen(activity, on, upright); turned[0] = on && !upright }
     }
     OrientationUnlock(activity)
-    // Phone: turned upright again by hand, full screen ends with it.
-    LaunchedEffect(phoneLandscape) { if (!phoneLandscape && !tablet) fullscreen = false }
+    // Phone: turned upright again by hand, full screen ends with it, unless the picture is upright too.
+    LaunchedEffect(phoneLandscape) { if (!phoneLandscape && !tablet && !upright) fullscreen = false }
     BackHandler(fullscreen) { setFullscreen(false) }
     // Full screen: no rail, no system bars.
     DisposableEffect(immersive) {
@@ -306,13 +310,15 @@ private fun ExportPlayer(entry: ExportEntry) {
     ) { pad ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
             val wide = maxWidth >= 600.dp
+            val videoWidth = if (wide) minOf(maxWidth, 900.dp) - 32.dp else maxWidth
+            val videoHeight = uprightVideoHeight(videoWidth, maxHeight, aspect)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.then(if (wide) Modifier.widthIn(max = 900.dp) else Modifier).fillMaxWidth()) {
                     // The video, pinch to zoom; only the time on the picture, fading with the controls.
                     Box(
                         Modifier.fillMaxWidth().padding(horizontal = if (wide) 16.dp else 0.dp)
                             .clip(RoundedCornerShape(if (wide) 12.dp else 0.dp))
-                            .aspectRatio(camera?.aspectRatio ?: (16f / 9f)).background(Color.Black),
+                            .height(videoHeight).background(Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {
                         ZoomableVideo(player, Modifier.fillMaxSize()) { overlayVisible = !overlayVisible; overlayToken++ }
