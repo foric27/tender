@@ -3,6 +3,7 @@
 <resources>
     <string name="review_title">Áttekintés</string>
     <string name="review_mark_all_reviewed">Összes megjelölése áttekintettként</string>
+    <string name="review_list">Lista</string>
     <string name="review_alerts">Riasztások</string>
     <string name="review_detections">Észlelések</string>
     <string name="review_motion">Mozgás</string>

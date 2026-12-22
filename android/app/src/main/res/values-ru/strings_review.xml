@@ -3,6 +3,7 @@
 <resources>
     <string name="review_title">Обзор</string>
     <string name="review_mark_all_reviewed">Пометить просмотренными</string>
+    <string name="review_list">Список</string>
     <string name="review_alerts">Тревоги</string>
     <string name="review_detections">Обнаружения</string>
     <string name="review_motion">Движение</string>

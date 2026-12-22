@@ -2,6 +2,7 @@
 <resources>
     <string name="review_title">Beoordelen</string>
     <string name="review_mark_all_reviewed">Alles beoordeeld</string>
+    <string name="review_list">Lijst</string>
     <string name="review_alerts">Meldingen</string>
     <string name="review_detections">Detecties</string>
     <string name="review_motion">Beweging</string>

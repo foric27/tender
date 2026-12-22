@@ -3,6 +3,7 @@
 <resources>
     <string name="review_title">Review</string>
     <string name="review_mark_all_reviewed">Mark all reviewed</string>
+    <string name="review_list">List</string>
     <string name="review_alerts">Alerts</string>
     <string name="review_detections">Detections</string>
     <string name="review_motion">Motion</string>

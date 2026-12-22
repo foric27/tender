@@ -85,6 +85,9 @@ screen breaks one, it is a bug.
 
 - iPhone: no sidebar. Side lists (such as the events next to a video) open as an overlay from
   a button, not by default.
+- A phone shows review items as a list; a button beside the title switches to pictures two per row,
+  and the choice is remembered. Filters and what a tap does stay the same. Where a text button no
+  longer fits beside the title it becomes an icon.
 - iPad and Mac: use the room. Use grids and side panels instead of one stretched column, and
   give every page the same maximum readable width (`readableWidth`).
 - Mac: controls are large enough to click. Video controls appear when the pointer moves over

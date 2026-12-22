@@ -2,6 +2,7 @@
 <resources>
     <string name="review_title">Überprüfen</string>
     <string name="review_mark_all_reviewed">Alle geprüft</string>
+    <string name="review_list">Liste</string>
     <string name="review_alerts">Alarme</string>
     <string name="review_detections">Erkennungen</string>
     <string name="review_motion">Bewegung</string>

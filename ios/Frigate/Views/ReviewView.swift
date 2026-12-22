@@ -133,15 +133,26 @@ struct ReviewView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                LargeTitle(text: L("Review"))
-                Spacer()
+                LargeTitle(text: L("Review")).fixedSize()
+                Spacer(minLength: 0)
                 if kind != .motion {
-                    Button { Task { await markAllReviewed() } } label: {
-                        HeaderTextLabel(title: "Mark all reviewed", loading: markingAll)
+                    if !isWide {
+                        // iPhone: the list, or the pictures two per row (#73). Wide screens always show a grid.
+                        Button { withAnimation(.easeOut(duration: 0.2)) { phoneGrid.toggle() } } label: {
+                            HeaderIconLabel(systemName: phoneGrid ? "list.bullet" : "square.grid.2x2")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(phoneGrid ? "List" : "Two per row")
                     }
-                    .buttonStyle(.plain)
-                    .disabled(markingAll || !entries.contains { !$0.item.hasBeenReviewed })
-                    .opacity(entries.contains { !$0.item.hasBeenReviewed } || markingAll ? 1 : 0.4)
+                    let unreviewed = entries.contains { !$0.item.hasBeenReviewed }
+                    // Just the icon where the words do not fit beside the title and the grid button.
+                    ViewThatFits(in: .horizontal) {
+                        markAllButton { HeaderTextLabel(title: "Mark all reviewed", loading: markingAll).fixedSize() }
+                        markAllButton { HeaderIconLabel(systemName: "checkmark.circle", loading: markingAll) }
+                    }
+                    .layoutPriority(1)
+                    .disabled(markingAll || !unreviewed)
+                    .opacity(unreviewed || markingAll ? 1 : 0.4)
                 }
             }
             if isWide {
@@ -165,6 +176,12 @@ struct ReviewView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    private func markAllButton(@ViewBuilder label: () -> some View) -> some View {
+        Button { Task { await markAllReviewed() } } label: { label() }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Mark all reviewed")
     }
 
     private var kindBar: some View {
@@ -345,13 +362,15 @@ struct ReviewView: View {
         } else {
             ForEach(groupedByDay, id: \.day) { group in
                 SectionLabel(text: FrigateFormat.dayTitle(group.day)).padding(.top, 6)
-                if isWide {
-                    // iPad and Mac: large pictures in a grid, like Frigate's review page.
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12)], spacing: 12) {
+                if isWide || phoneGrid {
+                    // iPad and Mac: large pictures in a grid, like Frigate's review page. iPhone,
+                    // when chosen: two per row, more with the phone on its side.
+                    let spacing: CGFloat = isWide ? 12 : 8
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: isWide ? 280 : 160), spacing: spacing)], spacing: spacing) {
                         ForEach(group.entries) { entry in
                             if let conn = model.connection(for: entry.serverID) {
                                 Button { open(entry) } label: {
-                                    ReviewTile(entry: entry, conn: conn, showServer: model.orderedConnections.count > 1)
+                                    ReviewTile(entry: entry, conn: conn, showServer: model.orderedConnections.count > 1, compact: !isWide)
                                 }
                                 .buttonStyle(.plain)
                                 .id(entry.id)
@@ -424,6 +443,8 @@ struct ReviewView: View {
     }
 
     private var isWide: Bool { sizeClass == .regular }
+    /// iPhone: pictures two per row instead of the list.
+    @AppStorage("reviewGrid") private var phoneGrid = false
     private var showsTimeline: Bool { isWide && kind != .motion && !entries.isEmpty }
 
     private var groupedByDay: [(day: Date, entries: [ReviewEntry])] {
@@ -659,11 +680,16 @@ enum ReviewRange: Hashable, CustomStringConvertible {
 /// Level 0 (normal) shows nothing.
 struct ThreatChip: View {
     let level: Int
+    /// Only the icon, on a small picture.
+    var iconOnly = false
     var body: some View {
         if level > 0 {
             let concern = level >= 2
-            Label(concern ? L("Security concern") : L("Needs review"),
-                  systemImage: concern ? "exclamationmark.triangle.fill" : "person.fill.questionmark")
+            let title = concern ? L("Security concern") : L("Needs review")
+            let icon = concern ? "exclamationmark.triangle.fill" : "person.fill.questionmark"
+            Group {
+                if iconOnly { Image(systemName: icon).accessibilityLabel(title) } else { Label(title, systemImage: icon) }
+            }
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(concern ? Theme.destructive : Theme.warning)
                 .lineLimit(1).fixedSize()
