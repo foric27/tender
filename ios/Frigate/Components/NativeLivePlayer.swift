@@ -815,6 +815,9 @@ final class LivePiP: NSObject, AVPictureInPictureControllerDelegate {
         state.togglePiP = { [weak self] in self?.toggle() }
         state.pipSupported = true
         state.pipOwner = ObjectIdentifier(self)
+        // A window still open belongs to the player this one replaces, and closes with it. Left on,
+        // the app took the stream for watched and its sound played on in the background.
+        state.pipActive = false
     }
 
     func toggle() {

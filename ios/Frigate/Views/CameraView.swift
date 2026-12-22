@@ -6,8 +6,11 @@ struct CameraView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var currentVerticalSize
+    @Environment(\.horizontalSizeClass) private var currentHorizontalSize
+    /// The layout as it was when the app was left with the video in picture in picture, kept until
+    /// the app is back (`holdLayout`).
+    @State private var heldLayout: HeldLayout?
     @State private var overlayVisible = true
     @State private var overlayToken = 0
     /// The pointer rests on the controls over the video: keep them.
@@ -35,7 +38,7 @@ struct CameraView: View {
     /// full screen, so leaving does not turn the phone back upright.
     @State private var handingOverTurn = false
     /// iPhone Duo half folded on a table: video on the upper half, controls and events below.
-    @State private var tabletop = false
+    @State private var currentTabletop = false
     @State private var showPTZ = false
     @State private var showDebug = false
     /// PTZ pads drawn on the video in landscape (a sheet would cover the picture).
@@ -93,6 +96,23 @@ struct CameraView: View {
             player.stream = $0
             UserDefaults.standard.set($0, forKey: streamKey)
         })
+    }
+
+    private struct HeldLayout {
+        let vertical: UserInterfaceSizeClass?
+        let horizontal: UserInterfaceSizeClass?
+        let tabletop: Bool
+    }
+    private var verticalSizeClass: UserInterfaceSizeClass? { heldLayout.map(\.vertical) ?? currentVerticalSize }
+    private var horizontalSizeClass: UserInterfaceSizeClass? { heldLayout.map(\.horizontal) ?? currentHorizontalSize }
+    private var tabletop: Bool { heldLayout?.tabletop ?? currentTabletop }
+
+    /// Another layout builds another player, and the picture-in-picture window closes with the old
+    /// one. The size can change while the app is away: on an unfolded iPhone Duo the window closed
+    /// about two seconds after leaving, most likely as the system also draws the app at its closed
+    /// size for the app switcher. So the layout stays as it was until the app is back.
+    private func holdLayout(_ hold: Bool) {
+        heldLayout = hold ? HeldLayout(vertical: currentVerticalSize, horizontal: currentHorizontalSize, tabletop: currentTabletop) : nil
     }
 
     /// iPhone held sideways: full-screen live video with an overlay that hides itself.
@@ -204,6 +224,7 @@ struct CameraView: View {
         // Swiped from an upright camera to a wide one in full screen: turn the screen for it.
         .onAppear { if turnedForFullscreen && isNarrow && !isUprightCamera { setPhoneFullscreen(true) } }
         .onChange(of: AppVisibility.shared.isVisible) { _, visible in
+            holdLayout(!visible && (player.pipActive || pipOnLeaving))
             // Stop when it cannot be seen (in the background; on the Mac also a covered or
             // minimised window), start fresh when it can; picture in picture keeps it running.
             guard !player.pipActive else { return }
@@ -370,7 +391,7 @@ struct CameraView: View {
                 Spacer()
             }
         }
-        .onTabletop($tabletop)
+        .onTabletop($currentTabletop)
         .screenBackground()
         .statusBarHidden(tabletop)
         .reviewActionsHost(reviewActions)
