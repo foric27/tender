@@ -778,6 +778,47 @@ final class AppModel {
     func setTileSize(_ size: TileSize?, server: UUID, group: String?, camera: String) {
         tileSizes["\(server.uuidString)|\(group ?? "")|\(camera)"] = size?.rawValue
     }
+    /// The span a camera's tile takes: the size chosen for it, else the camera's shape with whole
+    /// picture on, else one cell.
+    func tileSpan(_ camera: CameraConfig, server: UUID, group: String?) -> TileSpan {
+        tileSize(server: server, group: group, camera: camera.name)?.span ?? (tileWholePicture ? camera.tileSpan : TileSpan())
+    }
+
+    /// The order of the cameras in Live, arranged by hand and kept on this device as the sizes are:
+    /// "<server id>|<group, empty for all>" → camera names. Without one: Frigate's order.
+    var tileOrders: [String: [String]] = UserDefaults.standard.dictionary(forKey: "tileOrders") as? [String: [String]] ?? [:] {
+        didSet { UserDefaults.standard.set(tileOrders, forKey: "tileOrders") }
+    }
+    func setTileOrder(_ names: [String]?, server: UUID, group: String?) {
+        tileOrders["\(server.uuidString)|\(group ?? "")"] = names
+    }
+    func arranged(_ cameras: [CameraConfig], server: UUID, group: String?) -> [CameraConfig] {
+        guard let names = tileOrders["\(server.uuidString)|\(group ?? "")"] else { return cameras }
+        return TileGridPlacement.arranged(cameras, by: names, name: \.name)
+    }
+    /// Whether anything was arranged by hand: an order or a size.
+    func isArranged(server: UUID, group: String?) -> Bool {
+        let key = "\(server.uuidString)|\(group ?? "")"
+        return tileOrders[key] != nil || tileSizes.keys.contains { $0.hasPrefix(key + "|") }
+    }
+    /// Back to Frigate's order and automatic sizes.
+    func resetArrangement(server: UUID, group: String?) {
+        let key = "\(server.uuidString)|\(group ?? "")"
+        tileOrders[key] = nil
+        tileSizes = tileSizes.filter { !$0.key.hasPrefix(key + "|") }
+    }
+    /// A renamed camera group keeps its arrangement.
+    func renameArrangement(server: UUID, from old: String, to new: String) {
+        let from = "\(server.uuidString)|\(old)", to = "\(server.uuidString)|\(new)"
+        if let names = tileOrders.removeValue(forKey: from) { tileOrders[to] = names }
+        for (key, size) in tileSizes where key.hasPrefix(from + "|") {
+            tileSizes[key] = nil
+            tileSizes[to + key.dropFirst(from.count)] = size
+        }
+    }
+    /// Live is in arrange mode (`ArrangeGrid`).
+    var arrangingLive = false
+
     /// Live tiles that play with sound, as on Frigate's dashboard (its tile menu and "Unmute
     /// all cameras"): per camera, kept on this device. All tiles are muted by default.
     var tileSound: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "tileSound") ?? []) {

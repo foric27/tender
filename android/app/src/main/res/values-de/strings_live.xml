@@ -107,6 +107,15 @@
     <string name="switch_recording_on">Aufnahme einschalten</string>
     <string name="local_network_off">Zugriff aufs lokale Netzwerk ist aus</string>
     <string name="local_network_off_info">Keine Verbindung zu %1$s in deinem Heimnetzwerk. Erlaube Tender „Geräte in der Nähe“ in den Einstellungen.</string>
+    <string name="arrange">Anordnen</string>
+    <string name="arrange_cameras">Kameras anordnen</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="reset_arrangement">Anordnung zurücksetzen?</string>
+    <string name="reset_arrangement_message">Die Kameras bekommen wieder die Reihenfolge von Frigate und ihre automatische Größe, nur auf diesem Gerät.</string>
+    <string name="arrange_hint">Ziehe eine Kamera, um sie zu verschieben. Ziehe an der Ecke, um die Größe zu ändern.</string>
+    <string name="arrange_hint_order">Ziehe eine Kamera, um sie zu verschieben.</string>
+    <string name="move_earlier">Nach vorne verschieben</string>
+    <string name="move_later">Nach hinten verschieben</string>
     <string name="tile_size">Kachelgröße</string>
     <string name="tile_size_small">Klein</string>
     <string name="tile_size_wide">Breit</string>

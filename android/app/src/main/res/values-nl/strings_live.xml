@@ -107,6 +107,15 @@
     <string name="switch_recording_on">Opname aanzetten</string>
     <string name="local_network_off">Toegang tot het lokale netwerk staat uit</string>
     <string name="local_network_off_info">Geen verbinding met %1$s op je thuisnetwerk. Sta Apparaten in de buurt toe voor Tender in Instellingen.</string>
+    <string name="arrange">Rangschik</string>
+    <string name="arrange_cameras">Rangschik camera\'s</string>
+    <string name="reset">Herstel</string>
+    <string name="reset_arrangement">Indeling herstellen?</string>
+    <string name="reset_arrangement_message">De camera\'s krijgen weer de volgorde van Frigate en hun automatische grootte, alleen op dit apparaat.</string>
+    <string name="arrange_hint">Sleep een camera om die te verplaatsen. Sleep de hoek om de grootte te wijzigen.</string>
+    <string name="arrange_hint_order">Sleep een camera om die te verplaatsen.</string>
+    <string name="move_earlier">Verplaats naar voren</string>
+    <string name="move_later">Verplaats naar achteren</string>
     <string name="tile_size">Tegelgrootte</string>
     <string name="tile_size_small">Klein</string>
     <string name="tile_size_wide">Breed</string>

@@ -832,6 +832,8 @@ struct CameraOrderView: View {
         do {
             try await client.setConfig(["cameras": data], requiresRestart: false, updateTopic: nil)
             await conn.refresh(reloadConfig: true)
+            // The order set here is the one to show, not one arranged in Live before.
+            model.setTileOrder(nil, server: serverID, group: nil)
             closePresented(dismiss)
         } catch { errorMessage = error.localizedDescription }
     }

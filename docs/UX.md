@@ -121,6 +121,21 @@ screen breaks one, it is a bug.
   A picture taller than wide (a doorbell) fills the upright screen instead and the phone is not
   turned. Turning the phone by hand still works, and going on to a wide camera turns the screen.
 
+## Arranging by hand
+
+- Dragging has its own mode with its own title, a line that says what to do, and Done (`ArrangeGrid`,
+  Live's cameras). Everything that is not being arranged leaves the screen, and nothing plays.
+- What is dragged stays under the finger and floats above the rest; a dashed place shows where it
+  lands, and the others make room at once. It lands nearest to where it is, without gaps where
+  that is possible.
+- A finger holds for a moment before it picks something up, so a swipe still scrolls; the pointer
+  picks it up at once. Held near an edge, the page scrolls along.
+- No banner or bar may appear while something is being dragged: it moves the grid under the finger.
+- An arrangement changes nothing in Frigate and needs no admin rights: it is kept on the device.
+  Reset (with a confirmation) is only there when something was arranged. Saving a new order in
+  Frigate itself goes before an older one on the device.
+- Dragging is never the only way: VoiceOver and TalkBack get the same moves and sizes as actions.
+
 ## Video
 
 - Playback starts by itself; a paused video looks paused, not stuck or loading.

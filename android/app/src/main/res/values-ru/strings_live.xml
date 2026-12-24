@@ -107,6 +107,15 @@
     <string name="switch_recording_on">Включить запись</string>
     <string name="local_network_off">Доступ к локальной сети выключен</string>
     <string name="local_network_off_info">Нет подключения к %1$s в домашней сети. Разрешите Tender доступ к устройствам поблизости в настройках.</string>
+    <string name="arrange">Расстановка</string>
+    <string name="arrange_cameras">Расставить камеры</string>
+    <string name="reset">Сбросить</string>
+    <string name="reset_arrangement">Сбросить расстановку?</string>
+    <string name="reset_arrangement_message">Камеры вернутся к порядку Frigate и автоматическому размеру, только на этом устройстве.</string>
+    <string name="arrange_hint">Перетащите камеру, чтобы переместить её. Потяните за угол, чтобы изменить размер.</string>
+    <string name="arrange_hint_order">Перетащите камеру, чтобы переместить её.</string>
+    <string name="move_earlier">Переместить ближе к началу</string>
+    <string name="move_later">Переместить ближе к концу</string>
     <string name="tile_size">Размер плиток</string>
     <string name="tile_size_small">Мелкий</string>
     <string name="tile_size_wide">Широкий</string>

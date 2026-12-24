@@ -107,6 +107,15 @@
     <string name="switch_recording_on">Rögzítés bekapcsolása</string>
     <string name="local_network_off">A helyi hálózati hozzáférés ki van kapcsolva</string>
     <string name="local_network_off_info">Nincs kapcsolat a(z) %1$s szerverrel az otthoni hálózaton. A Beállításokban engedélyezd a Tender számára a Közeli eszközök jogosultságot.</string>
+    <string name="arrange">Elrendezés</string>
+    <string name="arrange_cameras">Kamerák elrendezése</string>
+    <string name="reset">Visszaállítás</string>
+    <string name="reset_arrangement">Visszaállítod az elrendezést?</string>
+    <string name="reset_arrangement_message">A kamerák visszakapják a Frigate sorrendjét és az automatikus méretüket, csak ezen az eszközön.</string>
+    <string name="arrange_hint">Húzz egy kamerát az áthelyezéséhez. Húzd a sarkát a mérete módosításához.</string>
+    <string name="arrange_hint_order">Húzz egy kamerát az áthelyezéséhez.</string>
+    <string name="move_earlier">Előrébb helyezés</string>
+    <string name="move_later">Hátrébb helyezés</string>
     <string name="tile_size">Csempeméret</string>
     <string name="tile_size_small">Kicsi</string>
     <string name="tile_size_wide">Széles</string>

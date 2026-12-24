@@ -949,7 +949,7 @@ struct CameraView: View {
     /// the window keeps filling it.
     private func switchCamera(by step: Int) {
         guard let conn, !model.livePath.isEmpty else { return }
-        let order = LiveView.cameraOrder(of: conn, around: route.camera)
+        let order = LiveView.cameraOrder(of: conn, around: route.camera, model: model)
         guard order.count > 1, let i = order.firstIndex(of: route.camera) else { return }
         let next = CameraRoute(serverID: route.serverID, camera: order[(i + step + order.count) % order.count], fill: filling,
                                turned: turnedForFullscreen && !isWide)
@@ -969,7 +969,7 @@ struct CameraView: View {
     private func swipe(client: FrigateClient) -> CameraSwipe {
         var previous: String?, next: String?
         if let conn, !model.livePath.isEmpty {
-            let order = LiveView.cameraOrder(of: conn, around: route.camera)
+            let order = LiveView.cameraOrder(of: conn, around: route.camera, model: model)
             if order.count > 1, let i = order.firstIndex(of: route.camera) {
                 previous = order[(i - 1 + order.count) % order.count]
                 next = order[(i + 1) % order.count]

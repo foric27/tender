@@ -23,6 +23,9 @@ import nl.wiebenieuwenhuis.tender.TenderApplication
 import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.api.FrigateJson
 import nl.wiebenieuwenhuis.tender.ui.live.TileSize
+import nl.wiebenieuwenhuis.tender.ui.live.TileSpan
+import nl.wiebenieuwenhuis.tender.ui.live.arranged
+import nl.wiebenieuwenhuis.tender.ui.live.tileSpan
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -100,9 +103,50 @@ object AppModel {
     }
     fun setTileSize(size: TileSize?, server: String, group: String?, camera: String) {
         val key = "$server|${group ?: ""}|$camera"
-        tileSizes = if (size == null) tileSizes - key else tileSizes + (key to size.raw)
-        Prefs.setString("tileSizes", FrigateJson.encodeToString(tileSizesSerializer, tileSizes))
+        saveTileSizes(if (size == null) tileSizes - key else tileSizes + (key to size.raw))
     }
+    /** The span a camera's tile takes: the size chosen for it, else the camera's shape with whole picture on, else one cell. */
+    fun tileSpan(camera: nl.wiebenieuwenhuis.tender.api.CameraConfig, server: String, group: String?): TileSpan =
+        tileSize(server, group, camera.name)?.span ?: if (tileWholePicture) camera.tileSpan else TileSpan()
+
+    /** The order of the cameras in Live, arranged by hand and kept on this device as the sizes are:
+     *  "<server id>|<group, empty for all>" → camera names. Without one: Frigate's order. */
+    var tileOrders by mutableStateOf(Prefs.string("tileOrders")?.let {
+        runCatching { FrigateJson.decodeFromString(tileOrdersSerializer, it) }.getOrNull()
+    } ?: emptyMap()); private set
+    fun setTileOrder(names: List<String>?, server: String, group: String?) {
+        val key = "$server|${group ?: ""}"
+        saveTileOrders(if (names == null) tileOrders - key else tileOrders + (key to names))
+    }
+    private fun saveTileOrders(orders: Map<String, List<String>>) {
+        tileOrders = orders
+        Prefs.setString("tileOrders", FrigateJson.encodeToString(tileOrdersSerializer, orders))
+    }
+    private fun saveTileSizes(sizes: Map<String, String>) {
+        tileSizes = sizes
+        Prefs.setString("tileSizes", FrigateJson.encodeToString(tileSizesSerializer, sizes))
+    }
+    fun arrangedCameras(cameras: List<nl.wiebenieuwenhuis.tender.api.CameraConfig>, server: String, group: String?) =
+        tileOrders["$server|${group ?: ""}"]?.let { arranged(cameras, it) { c -> c.name } } ?: cameras
+    /** Whether anything was arranged by hand: an order or a size. */
+    fun isArranged(server: String, group: String?): Boolean {
+        val key = "$server|${group ?: ""}"
+        return key in tileOrders || tileSizes.keys.any { it.startsWith("$key|") }
+    }
+    /** Back to Frigate's order and automatic sizes. */
+    fun resetArrangement(server: String, group: String?) {
+        val key = "$server|${group ?: ""}"
+        saveTileOrders(tileOrders - key)
+        saveTileSizes(tileSizes.filterKeys { !it.startsWith("$key|") })
+    }
+    /** A renamed camera group keeps its arrangement. */
+    fun renameArrangement(server: String, old: String, new: String) {
+        val from = "$server|$old"
+        val to = "$server|$new"
+        tileOrders[from]?.let { saveTileOrders(tileOrders - from + (to to it)) }
+        saveTileSizes(tileSizes.mapKeys { (k, _) -> if (k.startsWith("$from|")) to + k.removePrefix(from) else k })
+    }
+    private val tileOrdersSerializer get() = MapSerializer(String.serializer(), kotlinx.serialization.builtins.ListSerializer(String.serializer()))
     // A getter: `tileSizes` above reads it while AppModel is still being initialised.
     private val tileSizesSerializer get() = MapSerializer(String.serializer(), String.serializer())
 

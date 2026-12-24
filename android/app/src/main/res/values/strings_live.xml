@@ -107,6 +107,15 @@
     <string name="switch_recording_on">Switch recording on</string>
     <string name="local_network_off">Local network access is off</string>
     <string name="local_network_off_info">No connection to %1$s on your home network. Allow Nearby devices for Tender in Settings.</string>
+    <string name="arrange">Arrange</string>
+    <string name="arrange_cameras">Arrange cameras</string>
+    <string name="reset">Reset</string>
+    <string name="reset_arrangement">Reset arrangement?</string>
+    <string name="reset_arrangement_message">The cameras go back to Frigate\'s order and their automatic size, on this device only.</string>
+    <string name="arrange_hint">Drag a camera to move it. Drag its corner to change its size.</string>
+    <string name="arrange_hint_order">Drag a camera to move it.</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
     <string name="tile_size">Tile size</string>
     <string name="tile_size_small">Small</string>
     <string name="tile_size_wide">Wide</string>

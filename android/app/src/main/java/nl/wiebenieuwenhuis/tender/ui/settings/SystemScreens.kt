@@ -358,6 +358,8 @@ fun CameraOrderScreen(route: CameraOrderRoute) {
             try {
                 client.setConfig(mapOf("cameras" to data), false, null)
                 c.refresh(reloadConfig = true)
+                // The order set here is the one to show, not one arranged in Live before.
+                AppModel.setTileOrder(null, c.id, null)
                 nav.popBackStack()
             } catch (e: Exception) { errorMessage = e.message } finally { saving = false }
         }
