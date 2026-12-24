@@ -79,6 +79,15 @@
     <string name="switch_on">Включить</string>
     <string name="pan_tilt_zoom">Поворот, наклон и масштаб</string>
     <string name="zoom">Масштаб</string>
+    <string name="ptz_move_up">Переместить вверх</string>
+    <string name="ptz_move_down">Переместить вниз</string>
+    <string name="ptz_move_left">Переместить влево</string>
+    <string name="ptz_move_right">Переместить вправо</string>
+    <string name="ptz_pan_and_tilt">Поворот и наклон</string>
+    <string name="ptz_zoom_in">Приблизить</string>
+    <string name="ptz_zoom_out">Отдалить</string>
+    <string name="ptz_focus_in">Фокус ближе</string>
+    <string name="ptz_focus_out">Фокус дальше</string>
     <string name="debug_bbox">Ограничивающие рамки</string>
     <string name="debug_bbox_info">Показывать рамки вокруг отслеживаемых объектов</string>
     <string name="debug_timestamp">Метка времени</string>

@@ -79,6 +79,15 @@
     <string name="switch_on">Switch on</string>
     <string name="pan_tilt_zoom">Pan, tilt and zoom</string>
     <string name="zoom">Zoom</string>
+    <string name="ptz_move_up">Move up</string>
+    <string name="ptz_move_down">Move down</string>
+    <string name="ptz_move_left">Move left</string>
+    <string name="ptz_move_right">Move right</string>
+    <string name="ptz_pan_and_tilt">Pan and tilt</string>
+    <string name="ptz_zoom_in">Zoom in</string>
+    <string name="ptz_zoom_out">Zoom out</string>
+    <string name="ptz_focus_in">Focus in</string>
+    <string name="ptz_focus_out">Focus out</string>
     <string name="debug_bbox">Bounding boxes</string>
     <string name="debug_bbox_info">Show bounding boxes around tracked objects</string>
     <string name="debug_timestamp">Timestamp</string>

@@ -79,6 +79,15 @@
     <string name="switch_on">Aanzetten</string>
     <string name="pan_tilt_zoom">Draaien, kantelen en zoomen</string>
     <string name="zoom">Zoom</string>
+    <string name="ptz_move_up">Omhoog bewegen</string>
+    <string name="ptz_move_down">Omlaag bewegen</string>
+    <string name="ptz_move_left">Naar links bewegen</string>
+    <string name="ptz_move_right">Naar rechts bewegen</string>
+    <string name="ptz_pan_and_tilt">Draaien en kantelen</string>
+    <string name="ptz_zoom_in">Inzoomen</string>
+    <string name="ptz_zoom_out">Uitzoomen</string>
+    <string name="ptz_focus_in">Dichterbij scherpstellen</string>
+    <string name="ptz_focus_out">Verder weg scherpstellen</string>
     <string name="debug_bbox">Objectkaders</string>
     <string name="debug_bbox_info">Toon kaders rond gevolgde objecten</string>
     <string name="debug_timestamp">Tijdstempel</string>

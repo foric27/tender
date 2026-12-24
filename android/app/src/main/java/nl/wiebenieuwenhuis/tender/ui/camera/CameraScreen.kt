@@ -289,6 +289,11 @@ fun CameraScreen(route: CameraRoute) {
 
     var canTalk by remember { mutableStateOf(false) }
     var showPtz by remember { mutableStateOf(false) }
+    val ptz = remember(conn, camera.name) { PtzSteering { conn.command("${camera.name}/ptz", it) } }
+    // Closed, the camera switched off or the app left while it moved: it stops.
+    LaunchedEffect(showPtz, cameraOn) { if (!showPtz || !cameraOn) ptz.stop() }
+    androidx.lifecycle.compose.LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { ptz.stop() }
+    DisposableEffect(ptz) { onDispose { ptz.stop() } }
     var error by remember { mutableStateOf<String?>(null) }
     var toast by remember { mutableStateOf<Pair<String, Long>?>(null) }
     var snapshotBusy by remember { mutableStateOf(false) }
@@ -466,6 +471,8 @@ fun CameraScreen(route: CameraRoute) {
         keepOverlay()
     }
     BackHandler(enabled = filling || turnedForFullscreen) { setFullscreen(false) }
+    // Back (and Esc) closes PTZ first, as it does a sheet.
+    BackHandler(enabled = showPtz && !tv) { showPtz = false }
     LaunchedEffect(phoneLandscape, upright) {
         if (wide || tv) return@LaunchedEffect
         when {
@@ -662,6 +669,9 @@ fun CameraScreen(route: CameraRoute) {
 
     nl.wiebenieuwenhuis.tender.ui.review.ReviewActionsHost(reviewActions, Modifier.fillMaxSize()
         .onPreviewKeyEvent { e ->
+            // While PTZ is open the arrows, + and - and the digits steer the camera. On a TV the
+            // arrows move between its buttons.
+            if (showPtz && cameraOn && !tv && ptz.onKey(e)) return@onPreviewKeyEvent true
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             if (tv) {
                 when (e.key) {
@@ -689,7 +699,7 @@ fun CameraScreen(route: CameraRoute) {
             // Fades in and out as the controls do, instead of popping up; above the row of buttons at the bottom.
             androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 96.dp),
                 enter = fadeIn(), exit = fadeOut()) {
-                PtzControls(conn, client, camera.name, overlay = true)
+                PtzControls(ptz, client, camera.name, overlay = true)
             }
             if (tv) androidx.compose.animation.AnimatedVisibility(overlayVisible, enter = fadeIn(), exit = fadeOut()) {
                 // Moving between the controls with the remote keeps them up.
@@ -797,7 +807,7 @@ fun CameraScreen(route: CameraRoute) {
                         playerContent(Modifier.fillMaxSize(), true, false) { overlayVisible = !overlayVisible; if (overlayVisible) keepOverlay() }
                         androidx.compose.animation.AnimatedVisibility(showPtz, Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
                             enter = fadeIn(), exit = fadeOut()) {
-                            PtzControls(conn, client, camera.name, overlay = true)
+                            PtzControls(ptz, client, camera.name, overlay = true)
                         }
                     }
                     // Under the video, as wide as the picture, as in playback: the picture stays clear.
@@ -832,7 +842,7 @@ fun CameraScreen(route: CameraRoute) {
                 // Only its height animates: the default (expandIn) also grows the width, so it would
                 // slide in from the left.
                 androidx.compose.animation.AnimatedVisibility(showPtz, enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)) { Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { PtzControls(conn, client, camera.name, overlay = false) } }
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top)) { Box(Modifier.fillMaxWidth().padding(top = 8.dp)) { PtzControls(ptz, client, camera.name, overlay = false) } }
                 TodayHeader(route, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { }
                 when {
                     loadingReviews && reviews.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

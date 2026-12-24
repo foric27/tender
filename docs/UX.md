@@ -104,7 +104,9 @@ screen breaks one, it is a bug.
   In playback (recordings, an event, an export) the keys follow Frigate's player: left and right
   go back and forward 10 seconds, down and up 1 second, Space plays and pauses, M turns the sound
   off and on. There the arrows
-  never switch cameras. On iOS these keys are listed in the View menu (Mac menu bar, the iPad's
+  never switch cameras. While PTZ is open on a camera's live view the keys follow Frigate's web
+  view: the arrows pan and tilt, + and - zoom (with Shift they focus), 1 to 9 go to the presets,
+  and Esc closes PTZ. On iOS these keys are listed in the View menu (Mac menu bar, the iPad's
   Command-hold list). Keys only act on the screen in front, not on one under a pushed screen or
   a sheet, and never while text is being typed in a field.
 - What should stay put stays put: when a list under a video scrolls, the video does not move.
@@ -165,6 +167,10 @@ so a change to one is checked on all of them.
   tooltip). Playback order: sound, back 10 s, play/pause (the one filled accent circle),
   forward 10 s, speed, ⋯. The row is the same height on every screen.
 - On the picture stay only what describes it: the time chip and the object icons at the top left.
+- PTZ never covers the middle of the picture: on a phone held upright it opens under the video,
+  everywhere else (landscape, full screen, tablets, the Mac) in the picture's bottom left corner.
+  Pan and tilt is one round pad: hold it, and slide around it to change direction. Letting go,
+  closing PTZ or leaving the app always stops the camera.
 - A seek line that is always there (an event, an export) is a row in the controls card, above the
   buttons: the bar across the full width, and under it the position and the length at the right
   ("0:05 / 0:20") and, for an event, the time of day at the left. In Playback the event's seek line comes and goes with

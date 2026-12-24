@@ -41,8 +41,9 @@ struct CameraView: View {
     @State private var currentTabletop = false
     @State private var showPTZ = false
     @State private var showDebug = false
-    /// PTZ pads drawn on the video in landscape (a sheet would cover the picture).
-    @State private var landscapePTZ = false
+    /// PTZ controls in a corner of the video, wherever a sheet would cover the picture: in
+    /// landscape, on wide screens and on the Mac.
+    @State private var ptzOnPicture = false
     /// The part of a panoramic picture on screen, for the position bar.
     @State private var panoramaViewport = CGRect(x: 0, y: 0, width: 1, height: 1)
     /// The picture is zoomed in or being pinched: a sideways drag pans it instead of swiping to
@@ -141,11 +142,7 @@ struct CameraView: View {
         .navigationDestination(isPresented: $showDebug) { CameraDebugView(serverID: route.serverID, camera: route.camera) }
         .overlay(alignment: .top) { ExportToast(state: toast) }
         .sheet(isPresented: $showPTZ) {
-            if let client = conn?.client { PTZSheet(client: client, camera: route.camera)
-                .presentationDetents([.height(320)])
-                // Keep the video undimmed and usable while steering the camera.
-                .presentationBackgroundInteraction(.enabled)
-                .presentationDragIndicator(.visible) }
+            if let client = conn?.client { PTZSheet(client: client, camera: route.camera) }
         }
         .alert("Something went wrong", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -155,6 +152,8 @@ struct CameraView: View {
         .task { await watchRecording() }
         // The window left full screen on the Mac (green button, Esc): the video stops filling it.
         .onChange(of: model.immersive) { _, on in if !on && filling { setFilling(false) } }
+        // The other layout has its PTZ controls elsewhere.
+        .onChange(of: ptzFitsPicture) { _, fits in if fits { showPTZ = false } else { ptzOnPicture = false } }
         // Closed (iPhone Duo) while the video filled the window: the phone's layout has no such state.
         .onChange(of: isWide) { _, wide in if !wide && filling { setFilling(false) } }
         .onDisappear {
@@ -536,6 +535,16 @@ struct CameraView: View {
             .padding(.top, isWide && filling && ProcessInfo.processInfo.isMacCatalystApp ? 26 : 0)
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if ptzOnPicture && cameraOn {
+                PTZControls(client: client, camera: camera.name, overlay: true)
+                    .onPicture()
+                    .padding(16)
+                    // Full screen: above the row of controls.
+                    .padding(.bottom, filling ? 60 : 0)
+                    .transition(.opacity)
+            }
+        }
         // Phone: picture in picture on the video itself (the row under it is full), bottom right:
         // the stream picker has the top right, like the quality picker in playback.
         .overlay(alignment: .bottomTrailing) {
@@ -707,8 +716,9 @@ struct CameraView: View {
             .modifier(swipe(client: client))
             .ignoresSafeArea()
             streamStatus
-            if landscapePTZ {
+            if ptzOnPicture && cameraOn {
                 PTZControls(client: client, camera: camera.name, overlay: true)
+                    .onPicture()
                     .padding(.leading, 24)
                     .padding(.bottom, 88)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -777,10 +787,7 @@ struct CameraView: View {
                                 }
                             }
                             if camera.hasOnvif {
-                                controlButton(landscapePTZ ? "xmark" : "arrow.up.and.down.and.arrow.left.and.right", "PTZ",
-                                              active: landscapePTZ, spread: false) {
-                                    withAnimation(.easeOut(duration: 0.2)) { landscapePTZ.toggle() }
-                                }
+                                controlButton(Self.ptzIcon, "PTZ", active: ptzOnPicture, spread: false) { togglePTZ() }
                             }
                         }
                         .disabled(!cameraOn)
@@ -824,7 +831,7 @@ struct CameraView: View {
         .task(id: overlayToken) {
             // Hide the overlay after 4 seconds without touches.
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, !showPTZ, !landscapePTZ else { return }
+            guard !Task.isCancelled, !showPTZ, !ptzOnPicture else { return }
             // Keep the overlay while one of its menus is open; check again later.
             if menuOpen || MenuPresence.isShowing { menuOpen = false; overlayToken += 1; return }
             if pointerOnControls { overlayToken += 1; return }
@@ -853,13 +860,34 @@ struct CameraView: View {
     /// pointer rests on it (portrait and wide screens; landscape has its own).
     private func hideOverlaySoon() async {
         try? await Task.sleep(for: .seconds(4))
-        guard !Task.isCancelled, !player.talking, !showPTZ else { return }
+        // The way to close PTZ stays in full screen; under the video it is always there.
+        guard !Task.isCancelled, !player.talking, !showPTZ, !(ptzOnPicture && filling) else { return }
         if MenuPresence.isShowing { overlayToken += 1; return }
         if pointerOnControls { overlayToken += 1; return }
         withAnimation(.easeOut(duration: 0.25)) { overlayVisible = false }
     }
 
     // MARK: Controls
+
+    private static let ptzIcon = "arrow.up.and.down.and.arrow.left.and.right"
+
+    /// Room for the PTZ controls in a corner of the picture. Only a phone (or a narrow iPad
+    /// window) held upright opens them in a sheet, which there lies under the video.
+    private var ptzFitsPicture: Bool {
+        isWide || isLandscape || turnedForFullscreen || ProcessInfo.processInfo.isMacCatalystApp
+    }
+
+    private func togglePTZ() {
+        if ptzOnPicture {
+            // At once: while the controls fade out they would still take the arrow keys.
+            ptzOnPicture = false
+        } else if ptzFitsPicture {
+            withAnimation(.easeOut(duration: 0.2)) { ptzOnPicture = true }
+        } else {
+            showPTZ = true
+        }
+        keepOverlay()
+    }
 
     /// `fullscreen`: what Fullscreen does; by default (phone) it turns the screen to landscape.
     private func controls(client: FrigateClient, camera: CameraConfig, fullscreen: (() -> Void)? = nil) -> some View {
@@ -882,7 +910,7 @@ struct CameraView: View {
                 Task { await toggleManualRecording() }
             }
             if camera.hasOnvif {
-                controlButton("arrow.up.and.down.and.arrow.left.and.right", "PTZ") { showPTZ = true }
+                controlButton(Self.ptzIcon, "PTZ", active: ptzOnPicture) { togglePTZ() }
             }
             if isWide && (player.pipSupported || player.pipActive) {
                 controlButton("pip.enter", "Picture in picture", active: player.pipActive) { player.togglePiP?() }
@@ -929,13 +957,14 @@ struct CameraView: View {
         return max(160, min((size.width - 32) / videoAspect(camera), size.height - Self.wideStripHeight - Self.wideControlsHeight))
     }
 
-    /// Keyboard (Mac, iPad): Esc leaves full screen, or else goes back to where the camera was
-    /// opened from; the left and right arrows open the previous and next camera (`ScreenKeys`).
+    /// Keyboard (Mac, iPad): Esc closes PTZ, leaves full screen, or else goes back to where the camera was
+    /// opened from; the left and right arrows open the previous and next camera (`ScreenKeys`),
+    /// or steer the camera while PTZ is open (`PTZKeys`).
     private var keyCommands: some View {
         Color.clear
             .accessibilityHidden(true)
             .screenKeys(active: inFront) {
-                ScreenKeys.Actions(back: { if filling { setFilling(false) } else { dismiss() } },
+                ScreenKeys.Actions(back: { if ptzOnPicture { togglePTZ() } else if filling { setFilling(false) } else { dismiss() } },
                                    stepCamera: { switchCamera(by: $0) })
             }
     }
@@ -976,14 +1005,19 @@ struct CameraView: View {
             }
         }
         return CameraSwipe(client: client, previous: previous, next: next,
-                           enabled: !pictureZoomed && inFront && !landscapePTZ && !fullscreen) { switchCamera(by: $0) }
+                           enabled: !pictureZoomed && inFront && !ptzOnPicture && !fullscreen) { switchCamera(by: $0) }
     }
 
     private func setFilling(_ on: Bool) {
         // Mac: the window animates into full screen itself; animating the layout as well made
         // the controls jump about.
         let animation: Animation? = ProcessInfo.processInfo.isMacCatalystApp ? nil : .easeInOut(duration: 0.3)
-        withAnimation(animation) { filling = on; model.immersive = on }
+        withAnimation(animation) {
+            filling = on
+            model.immersive = on
+            // The button that closes PTZ is among the controls.
+            if on && ptzOnPicture { overlayVisible = true }
+        }
         keepOverlay()
     }
 
@@ -1008,7 +1042,7 @@ struct CameraView: View {
                 controlButton(manualEventID == nil ? "record.circle" : "stop.circle.fill", "Record", active: manualEventID != nil,
                               activeColor: Theme.recording, busy: recordBusy, spread: false) { Task { await toggleManualRecording() } }
                 if camera.hasOnvif {
-                    controlButton("arrow.up.and.down.and.arrow.left.and.right", "PTZ", spread: false) { showPTZ = true }
+                    controlButton(Self.ptzIcon, "PTZ", active: ptzOnPicture, spread: false) { togglePTZ() }
                 }
                 if player.pipSupported || player.pipActive {
                     controlButton("pip.enter", "Picture in picture", active: player.pipActive, spread: false) { player.togglePiP?() }
@@ -1393,126 +1427,6 @@ struct FullscreenLiveView: View {
         }
         .statusBarHidden()
         .keepsScreenOn()
-    }
-}
-
-// MARK: - PTZ
-
-struct PTZSheet: View {
-    let client: FrigateClient
-    let camera: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        PTZControls(client: client, camera: camera, overlay: false)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .topTrailing) {
-                Button { closePresented(dismiss) } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.textSecondary)
-                        .frame(width: 30, height: 30).background(Theme.control, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel("Close")
-                .padding(12)
-            }
-            // The Mac has no detents: a small window of its own size.
-            .frame(width: ProcessInfo.processInfo.isMacCatalystApp ? 380 : nil, height: ProcessInfo.processInfo.isMacCatalystApp ? 320 : nil)
-            .background(Theme.card)
-            .presentationBackground(Theme.card)
-            .fittedSheet()
-    }
-}
-
-/// Pan, tilt and zoom pads for a camera. Shows only what the camera supports (from
-/// /api/<camera>/ptz/info) plus its presets. `overlay` is the compact style drawn on top of
-/// the video in landscape.
-struct PTZControls: View {
-    let client: FrigateClient
-    let camera: String
-    var overlay: Bool
-    @State private var socket: URLSessionWebSocketTask?
-    @State private var info: PTZInfo?
-
-    struct PTZInfo: Decodable {
-        var features: [String]?
-        var presets: [String]?
-    }
-
-    // Unknown capabilities: show everything.
-    private var canMove: Bool { info?.features.map { $0.contains("pt") } ?? true }
-    private var canZoom: Bool { info?.features.map { $0.contains("zoom") } ?? true }
-    private var presets: [String] { info?.presets ?? [] }
-    private var size: CGFloat { overlay ? 46 : 56 }
-
-    var body: some View {
-        VStack(spacing: overlay ? 10 : 16) {
-            if !overlay {
-                Text(canMove ? "Pan, tilt and zoom" : "Zoom").font(.headline).padding(.top, 20)
-            }
-            HStack(alignment: .center, spacing: overlay ? 20 : 36) {
-                if canMove {
-                    VStack(spacing: overlay ? 4 : 8) {
-                        pad("chevron.up", "MOVE_UP")
-                        HStack(spacing: overlay ? 4 : 8) {
-                            pad("chevron.left", "MOVE_LEFT")
-                            Color.clear.frame(width: size, height: size)
-                            pad("chevron.right", "MOVE_RIGHT")
-                        }
-                        pad("chevron.down", "MOVE_DOWN")
-                    }
-                }
-                if canZoom {
-                    VStack(spacing: 8) {
-                        pad("plus.magnifyingglass", "ZOOM_IN")
-                        pad("minus.magnifyingglass", "ZOOM_OUT")
-                    }
-                }
-            }
-            if !presets.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(presets, id: \.self) { preset in
-                            Button { send("preset_\(preset)") } label: {
-                                Chip(title: preset.capitalizedFirst, systemImage: "scope")
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, overlay ? 0 : 16)
-                }
-                .frame(maxWidth: overlay ? 320 : .infinity)
-            }
-        }
-        .task {
-            if let i = try? await client.get(PTZInfo.self, "api/\(camera)/ptz/info"), i.features != nil { info = i }
-        }
-        .onAppear {
-            var comps = URLComponents(url: client.url("ws"), resolvingAgainstBaseURL: false)!
-            comps.scheme = client.baseURL.scheme == "https" ? "wss" : "ws"
-            let task = client.session.webSocketTask(with: comps.url!)
-            task.resume()
-            socket = task
-        }
-        .onDisappear { socket?.cancel(with: .goingAway, reason: nil) }
-    }
-
-    private func send(_ command: String) {
-        let msg = #"{"topic":"\#(camera)/ptz","payload":"\#(command)","retain":false}"#
-        socket?.send(.string(msg)) { _ in }
-    }
-
-    private func pad(_ icon: String, _ command: String) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: overlay ? 18 : 20, weight: .semibold))
-            .foregroundStyle(overlay ? .white : Theme.text)
-            .frame(width: size, height: size)
-            .background(overlay ? AnyShapeStyle(.black.opacity(0.55)) : AnyShapeStyle(Theme.control), in: Circle())
-            .overlay(Circle().stroke(overlay ? Color.white.opacity(0.15) : Theme.controlBorder, lineWidth: 1))
-            .onLongPressGesture(minimumDuration: 0, maximumDistance: 40, pressing: { down in
-                send(down ? command : "STOP")
-            }, perform: {})
-            .accessibilityLabel(command.replacingOccurrences(of: "_", with: " ").lowercased())
     }
 }
 

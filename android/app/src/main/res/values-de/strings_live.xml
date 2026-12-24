@@ -79,6 +79,15 @@
     <string name="switch_on">Einschalten</string>
     <string name="pan_tilt_zoom">Schwenken, Neigen und Zoomen</string>
     <string name="zoom">Zoom</string>
+    <string name="ptz_move_up">Nach oben bewegen</string>
+    <string name="ptz_move_down">Nach unten bewegen</string>
+    <string name="ptz_move_left">Nach links bewegen</string>
+    <string name="ptz_move_right">Nach rechts bewegen</string>
+    <string name="ptz_pan_and_tilt">Schwenken und Neigen</string>
+    <string name="ptz_zoom_in">Vergrößern</string>
+    <string name="ptz_zoom_out">Verkleinern</string>
+    <string name="ptz_focus_in">Näher fokussieren</string>
+    <string name="ptz_focus_out">Weiter weg fokussieren</string>
     <string name="debug_bbox">Begrenzungsrahmen</string>
     <string name="debug_bbox_info">Begrenzungsrahmen um verfolgte Objekte anzeigen</string>
     <string name="debug_timestamp">Zeitstempel</string>
