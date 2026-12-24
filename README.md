@@ -284,6 +284,15 @@ Contributions are welcome, also when made with an AI coding agent. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for what a change needs: both apps, Dutch, German, Hungarian and Russian strings, the UX
 rules, and what was tested.
 
+## Translating
+
+The Android app is translated on [Weblate](https://hosted.weblate.org/engage/tender-for-frigate/),
+in the browser and without any code. Pick a language, or start a new one; Weblate sends the
+translations here as a pull request. The iOS app does not use Weblate yet: its translations are in
+[`ios/Frigate/Localizable.xcstrings`](ios/Frigate/Localizable.xcstrings).
+
+[![Translation status](https://hosted.weblate.org/widget/tender-for-frigate/multi-auto.svg)](https://hosted.weblate.org/engage/tender-for-frigate/)
+
 ## Repository layout
 
 ```
