@@ -3,12 +3,10 @@ package nl.wiebenieuwenhuis.tender.ui.playback
 import androidx.compose.ui.draw.clipToBounds
 import nl.wiebenieuwenhuis.tender.ui.explore.detectPinch
 import nl.wiebenieuwenhuis.tender.ui.explore.pinchStep
-import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -34,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import nl.wiebenieuwenhuis.tender.ui.explore.Panorama
 import nl.wiebenieuwenhuis.tender.ui.explore.clampOffset
 import nl.wiebenieuwenhuis.tender.ui.explore.fillScale
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -52,7 +48,9 @@ import kotlinx.coroutines.launch
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.api.L
 import nl.wiebenieuwenhuis.tender.app.Prefs
+import nl.wiebenieuwenhuis.tender.ui.components.PlayerTexture
 import nl.wiebenieuwenhuis.tender.ui.components.newExoPlayer
+import nl.wiebenieuwenhuis.tender.ui.components.releaseWithOutput
 import kotlin.math.abs
 
 /**
@@ -229,7 +227,7 @@ class RecordingPlayer(private val scope: CoroutineScope) {
 
     fun release() {
         ticker?.cancel()
-        exo.release()
+        exo.releaseWithOutput()
     }
 
     companion object {
@@ -244,22 +242,6 @@ fun rememberRecordingPlayer(): RecordingPlayer {
     val player = remember { RecordingPlayer(scope) }
     DisposableEffect(player) { onDispose { player.release() } }
     return player
-}
-
-/**
- * The picture of an ExoPlayer on a TextureView (so other pictures can lie over it and it can be
- * zoomed), fitted to its own aspect ratio and centred.
- */
-@Composable
-fun PlayerTexture(player: ExoPlayer, aspect: Float, modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { c -> TextureView(c).also { player.setVideoTextureView(it) } },
-            update = { player.setVideoTextureView(it) },
-            onRelease = { player.clearVideoTextureView(it) },
-            modifier = if (aspect > 0) Modifier.aspectRatio(aspect) else Modifier.fillMaxSize(),
-        )
-    }
 }
 
 /**
