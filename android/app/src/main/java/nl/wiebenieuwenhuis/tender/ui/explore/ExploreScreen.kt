@@ -379,8 +379,9 @@ private fun FilterRow(vm: ExploreViewModel, canSearchText: Boolean) {
             for (l in labelOptions) OptionItem(Format.labelName(l), l in vm.filter.labels) { vm.filter = vm.filter.copy(labels = vm.filter.labels.toggled(l)) }
         }
         if (vm.zoneOptions().isNotEmpty()) {
+            val allCameras = connections.flatMap { it.cameras }
             MenuChip(
-                if (filter.zones.isEmpty()) stringResource(R.string.explore_zones) else filter.zones.map { Format.prettyName(it) }.sorted().joinToString(", "),
+                if (filter.zones.isEmpty()) stringResource(R.string.explore_zones) else filter.zones.map { Format.zoneName(allCameras, it) }.sorted().joinToString(", "),
                 active = filter.zones.isNotEmpty(),
             ) { close ->
                 OptionItem(stringResource(R.string.explore_all_zones), vm.filter.zones.isEmpty()) { vm.filter = vm.filter.copy(zones = emptySet()); close() }
@@ -389,7 +390,7 @@ private fun FilterRow(vm: ExploreViewModel, canSearchText: Boolean) {
                     val zones = conn.zones(vm.filter.cameras)
                     if (zones.isEmpty()) continue
                     if (connections.size > 1) MenuHeader(conn.server.name)
-                    for (z in zones) OptionItem(Format.prettyName(z), z in vm.filter.zones) { vm.filter = vm.filter.copy(zones = vm.filter.zones.toggled(z)) }
+                    for (z in zones) OptionItem(conn.zoneName(z), z in vm.filter.zones) { vm.filter = vm.filter.copy(zones = vm.filter.zones.toggled(z)) }
                 }
             }
         }
