@@ -404,15 +404,16 @@ private fun Filters(vm: ReviewModel, onPickDay: () -> Unit, modifier: Modifier, 
             // The zones configured on the cameras in view, under their server's name with several servers.
             val zonesByServer = conns.map { it to it.zonesIn(vm.cameraFilter) }.filter { it.second.isNotEmpty() }
             if (zonesByServer.isNotEmpty()) {
+                val allCameras = conns.flatMap { it.cameras }
                 MenuChip(
-                    if (vm.zoneFilter.isEmpty()) stringResource(R.string.review_zones) else vm.zoneFilter.map { Format.prettyName(it) }.sorted().joinToString(", "),
+                    if (vm.zoneFilter.isEmpty()) stringResource(R.string.review_zones) else vm.zoneFilter.map { Format.zoneName(allCameras, it) }.sorted().joinToString(", "),
                     vm.zoneFilter.isNotEmpty(),
                 ) { close ->
                     CheckItem(stringResource(R.string.review_all_zones), vm.zoneFilter.isEmpty()) { vm.zoneFilter = emptySet(); close() }
                     for ((conn, zones) in zonesByServer) {
                         if (several) { HorizontalDivider(); MenuHeading(conn.server.name) }
                         for (z in zones) {
-                            CheckItem(Format.prettyName(z), z in vm.zoneFilter) { vm.zoneFilter = if (z in vm.zoneFilter) vm.zoneFilter - z else vm.zoneFilter + z }
+                            CheckItem(conn.zoneName(z), z in vm.zoneFilter) { vm.zoneFilter = if (z in vm.zoneFilter) vm.zoneFilter - z else vm.zoneFilter + z }
                         }
                     }
                 }

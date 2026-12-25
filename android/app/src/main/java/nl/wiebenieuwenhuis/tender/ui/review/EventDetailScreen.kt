@@ -609,7 +609,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
     fun Tiles() {
         val infoEvents = focus?.let { listOf(it) } ?: events
         val score = infoEvents.mapNotNull { it.bestScore }.maxOrNull()
-        val zones = (focus?.zones ?: item.zones).map { Format.prettyName(it) }
+        val zones = (focus?.zones ?: item.zones).map { Format.zoneName(camera, it) }
         val subLabels = ((if (focus == null) item.subLabels else emptyList()) + infoEvents.mapNotNull { it.subLabel }).filter { it.isNotEmpty() }.distinct()
         val plates = infoEvents.mapNotNull { it.recognizedPlate }.distinct()
         val third = when {
@@ -775,7 +775,7 @@ private fun EventDetail(route: EventRoute, conn: ServerConnection, item: ReviewI
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(Modifier.size(8.dp).background(dotColor(entry), CircleShape))
-                        Text(lifecycleText(entry), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(lifecycleText(entry, zoneTitle = { Format.zoneName(camera, it) }), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Text(Format.time(entry.timestamp, seconds = true), style = MaterialTheme.typography.bodySmall.merge(MonoDigits),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1054,12 +1054,12 @@ private fun dotColor(e: TimelineEntry): Color = when (e.classType) {
 }
 
 /** "Person entered Driveway", as Frigate's tracking details. */
-private fun lifecycleText(e: TimelineEntry): String {
+private fun lifecycleText(e: TimelineEntry, zoneTitle: (String) -> String = { Format.prettyName(it) }): String {
     val label = Format.labelName(e.label ?: "object")
     return when (e.classType) {
         "visible" -> L(R.string.review_lc_detected, label)
         "entered_zone" -> {
-            val z = e.zones.joinToString(", ") { Format.prettyName(it) }
+            val z = e.zones.joinToString(", ") { zoneTitle(it) }
             if (z.isEmpty()) L(R.string.review_lc_entered_zone, label) else L(R.string.review_lc_entered, label, z)
         }
         "active" -> L(R.string.review_lc_active, label)

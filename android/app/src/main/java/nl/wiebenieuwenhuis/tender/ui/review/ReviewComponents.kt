@@ -148,7 +148,7 @@ fun ReviewRow(
     fun meta(): String = buildList {
         if (showServer && title == null) add(conn.server.name)
         add(Format.time(item.startTime))
-        val zones = item.zones.map { Format.prettyName(it) }
+        val zones = item.zones.map { Format.zoneName(conn.camera(item.camera), it) }
         if (zones.isNotEmpty()) add(zones.joinToString(", ").lowercase(Locale.getDefault()))
         if (item.subLabels.isNotEmpty()) add(item.subLabels.joinToString(", "))
     }.joinToString(" · ")
