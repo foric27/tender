@@ -365,7 +365,7 @@ class FrigateClient(val baseUrl: HttpUrl, private val base: OkHttpClient? = null
         val obj = json("api/profiles")
         val list = obj["profiles"].arr()?.mapNotNull { p ->
             val name = p["name"].str() ?: return@mapNotNull null
-            FrigateProfile(name, p["friendly_name"].str()?.takeIf { it.isNotEmpty() } ?: Format.prettyName(name))
+            FrigateProfile(name, p["friendly_name"].str()?.takeIf { it.isNotBlank() } ?: Format.prettyName(name))
         } ?: emptyList()
         return list to obj["active_profile"].str()
     }

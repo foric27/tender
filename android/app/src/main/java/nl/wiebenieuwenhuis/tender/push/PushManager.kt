@@ -320,8 +320,8 @@ object PushManager {
     private fun zoneNames(cameras: List<CameraConfig>): Map<String, Map<String, String>> =
         cameras.associate { cam ->
             cam.name to buildMap {
-                for ((name, zone) in cam.raw["zones"].obj().orEmpty()) {
-                    put(name, zone["friendly_name"].str()?.takeIf { it.isNotEmpty() } ?: Format.prettyName(name))
+                for (name in cam.raw["zones"].obj().orEmpty().keys) {
+                    put(name, Format.zoneName(cam, name))
                 }
             }
         }
