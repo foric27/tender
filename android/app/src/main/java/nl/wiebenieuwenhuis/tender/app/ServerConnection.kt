@@ -174,11 +174,14 @@ class ServerConnection(server: ServerConfig, private val scope: CoroutineScope) 
     fun zones(only: Set<String> = emptySet()): List<String> =
         zonesOf(cameras.filter { only.isEmpty() || it.name in only })
 
+    /** A zone's friendly name from this server's cameras, or the zone key tidied up. */
+    fun zoneName(zone: String): String = Format.zoneName(cameras, zone)
+
     /** Zones configured on this server's cameras in a filter of [cameraKey]s (all when it is empty). */
     fun zonesIn(filter: Set<String>): List<String> = zonesOf(camerasIn(filter))
 
     private fun zonesOf(cams: List<CameraConfig>): List<String> =
-        cams.flatMap { it.zones }.distinct().sortedBy { Format.prettyName(it).lowercase() }
+        cams.flatMap { it.zones }.distinct().sortedBy { Format.zoneName(cams, it).lowercase() }
 
     var lastSeen: Date?
         get() = Prefs.long("lastSeen.${server.id}")?.let { Date(it) }

@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.JsonElement
 import nl.wiebenieuwenhuis.tender.R
 import nl.wiebenieuwenhuis.tender.TenderApplication
 import java.text.SimpleDateFormat
@@ -21,6 +22,20 @@ fun Lq(id: Int, count: Int, vararg args: Any): String =
 /** Formatting shared by every screen, as `FrigateFormat` in the iOS app. */
 object Format {
     fun prettyName(raw: String): String = raw.replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+    /** A zone's friendly name from its camera's config, or the name tidied up. */
+    fun zoneName(cam: CameraConfig?, zone: String): String =
+        cam?.raw["zones"][zone]["friendly_name"].str()?.takeIf { it.isNotBlank() } ?: prettyName(zone)
+
+    /** A zone's friendly name from the root Frigate config JSON, or the name tidied up. */
+    fun zoneName(config: JsonElement?, camera: String?, zone: String): String =
+        camera?.let { config["cameras"][it]["zones"][zone]["friendly_name"].str() }?.takeIf { it.isNotBlank() } ?: prettyName(zone)
+
+    /** First friendly name found for a zone across these cameras, or the name tidied up. */
+    fun zoneName(cameras: Iterable<CameraConfig>, zone: String): String =
+        cameras.firstNotNullOfOrNull { cam ->
+            cam.raw["zones"][zone]["friendly_name"].str()?.takeIf { it.isNotBlank() }
+        } ?: prettyName(zone)
 
     /** A Frigate object label in the user's language (person → persoon), with a capital first letter. */
     fun labelName(raw: String): String {
