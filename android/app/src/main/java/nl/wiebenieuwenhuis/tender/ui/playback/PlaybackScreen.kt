@@ -485,7 +485,7 @@ private fun tabTitle(t: PlaybackState.Tab) = stringResource(
 @Composable
 private fun FilterBar(state: PlaybackState, modifier: Modifier = Modifier, edge: Dp = 16.dp) {
     PlaybackFilterBar(state.filter, { state.filter = it }, state.reviews, state.cameraConfig?.zones ?: emptyList(), modifier,
-        PaddingValues(horizontal = edge))
+        PaddingValues(horizontal = edge), zoneTitle = { Format.zoneName(state.cameraConfig, it) })
 }
 
 @Composable
@@ -1049,7 +1049,7 @@ private fun EventRow(state: PlaybackState, r: ReviewItem, playing: Boolean, acti
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { for (l in r.labels) LabelIcon(l, size = 20.dp) }
                 Text(Format.time(r.startTime, seconds = true), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                val zones = r.zones.map { Format.prettyName(it) }
+                val zones = r.zones.map { Format.zoneName(state.cameraConfig, it) }
                 Text(
                     if (zones.isEmpty()) stringResource(if (r.severity == Severity.Alert) R.string.playback_alert else R.string.playback_detection)
                     else stringResource(R.string.playback_zone, zones.joinToString(", ")),
@@ -1071,7 +1071,7 @@ private fun DetailList(state: PlaybackState, actions: PlaybackActions, modifier:
     // The long-press menu opens on the card that was pressed.
     PlaybackDetailList(
         state.visibleReviews, state.currentReview?.id, { state.wallTime }, state.annotationOffset, state.client,
-        modifier, compact = compact || edge == 0.dp,
+        modifier, compact = compact || edge == 0.dp, zoneTitle = { Format.zoneName(state.cameraConfig, it) },
         menu = { r, open, close -> EventMenu(state, r, open, actions, close) },
     ) { t -> state.jump(t, autoplay = true, earlier = 2.0); state.keepOverlay() }
 }
