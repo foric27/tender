@@ -143,6 +143,9 @@ screen breaks one, it is a bug.
 - Playback starts by itself; a paused video looks paused, not stuck or loading.
 - Tapping a moment or object in a timeline jumps exactly there, and scrubbing shows the same
   moment the video then plays.
+- On a timeline every object in an event has its own icon where it came into view, also when
+  Frigate joined several into one event; the tinted band shows the whole event. Icons that would
+  overlap are left out until zoomed in. Time labels less than a minute apart show seconds.
 - Choices about the video itself (the stream in live view, the quality in playback) sit in the
   same place on every screen: in full screen at the top right of the picture, otherwise in the
   controls row's ⋯ menu. A choice that is a different thing gets its own icon (layers for the

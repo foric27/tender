@@ -514,7 +514,8 @@ private fun PortraitBody(state: PlaybackState, exporter: ClipExporter, actions: 
                     state.dayStart, state.dayEnd, { state.wallTime }, state.motion, state.visibleReviews, state.map,
                     onScrub = state::scrub, onScrubEnd = { t, snap -> state.finishScrub(t, snap) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    annotationOffset = state.annotationOffset, onSelect = state::play, segments = state.segments,
+                    annotationOffset = state.annotationOffset, onSelect = { state.play(it) },
+                    objects = state.visibleObjects, onSelectObject = { state.play(it) }, segments = state.segments,
                     onScrubCancel = state::cancelScrub, mainMap = state.mainMap,
                     // Under the navigation bar the buttons would be hard to reach: at the top.
                     zoomButtonsAtTop = true,
@@ -595,7 +596,7 @@ private fun PlayheadTimeline(state: PlaybackState, onVideo: Boolean, barArea: Dp
             onScrubEnd = { t, snap -> state.finishScrub(t, snap); onUse() },
             modifier = Modifier.padding(top = 6.dp),
             onVideo = onVideo, onInteract = onUse, onScrubCancel = state::cancelScrub,
-            onSelect = { state.play(it); onUse() },
+            objects = state.visibleObjects, onSelect = { state.play(it); onUse() }, annotationOffset = state.annotationOffset,
             barArea = barArea,
         )
         Box(Modifier.width(2.dp).height(barArea + 44.dp).background(MaterialTheme.colorScheme.primary))

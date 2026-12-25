@@ -75,6 +75,8 @@ class PlaybackState(
     /** The main stream's recordings, for marking where only low quality is left. */
     var mainMap by mutableStateOf<RecordingMap?>(null); private set
     var reviews by mutableStateOf<List<ReviewItem>>(emptyList())
+    /** The objects of each event, by its id, for their icons on the timelines. */
+    private var reviewObjects by mutableStateOf<Map<String, List<TimelineObject>>>(emptyMap())
     var filter by mutableStateOf(PlaybackFilter())
     var motion by mutableStateOf<List<MotionActivity>>(emptyList()); private set
     var loading by mutableStateOf(true); private set
@@ -156,6 +158,13 @@ class PlaybackState(
     /** Review items that pass the type, label and zone filters. */
     val visibleReviews: List<ReviewItem> by derivedStateOf { reviews.filter { filter.matches(it) } }
 
+    /** The objects in those events, by time; with a label filter only those labels. */
+    val visibleObjects: List<TimelineObject> by derivedStateOf {
+        visibleReviews.flatMap { reviewObjects[it.id] ?: emptyList() }
+            .filter { filter.labels.isEmpty() || it.label in filter.labels }
+            .sortedBy { it.time }
+    }
+
     /** The event under the playhead (changes only when another event plays, so it redraws little). */
     val currentReview: ReviewItem? by derivedStateOf {
         val t = wallTime - annotationOffset
@@ -231,8 +240,25 @@ class PlaybackState(
      * (recording starts on motion, a moment later), from where its recording begins instead of
      * stopping on "No recording at this moment".
      */
-    fun play(r: ReviewItem) {
-        val t = r.startTime - 1 + annotationOffset
+    fun play(r: ReviewItem) = play(r, r.startTime)
+
+    /** Plays an event from the moment this object came into view. */
+    fun play(o: TimelineObject) = play(o.review, o.time)
+
+    /**
+     * When the objects in the day's events came into view. Playback does not wait for it: until
+     * then an event has its icons at its start.
+     */
+    private fun loadObjects(client: FrigateClient, cam: String, start: Double, end: Double) {
+        if (reviews.isEmpty()) return
+        scope.launch {
+            val events = runCatching { client.searchEvents(cameras = listOf(cam), after = start, before = end, limit = 2000) }.getOrNull() ?: return@launch
+            if (cam == camera && start == dayStart) reviewObjects = TimelineObject.byReview(reviews, events)
+        }
+    }
+
+    private fun play(r: ReviewItem, start: Double) {
+        val t = start - 1 + annotationOffset
         var target = t
         if (!map.hasRecording(t)) {
             val end = (r.endTime ?: (System.currentTimeMillis() / 1000.0)) + annotationOffset
@@ -422,6 +448,7 @@ class PlaybackState(
         map = RecordingMap()
         // The previous camera's events and motion do not belong under this one.
         reviews = emptyList()
+        reviewObjects = emptyMap()
         motion = emptyList()
         val cam = camera
         val subStream = hasSubStream
@@ -439,6 +466,8 @@ class PlaybackState(
         // Another camera or day was picked meanwhile: that load owns the screen now.
         currentCoroutineContext().ensureActive()
         reviews = (r ?: emptyList()).sortedByDescending { it.startTime }
+        reviewObjects = TimelineObject.byReview(reviews, emptyList())
+        loadObjects(client, cam, start, end)
         motion = (m ?: emptyList()).sortedBy { it.startTime }
         segments = (s ?: emptyList()).sortedBy { it.startTime }
         autoLow = false

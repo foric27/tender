@@ -137,6 +137,8 @@ struct PlaybackView: View {
     /// The main stream's recordings, for marking where only low quality is left.
     @State private var mainMap: RecordingMap?
     @State private var reviews: [ReviewItem] = []
+    /// The objects of each event, by its id, for their icons on the timelines.
+    @State private var reviewObjects: [String: [TimelineObject]] = [:]
     @State private var filter = ReviewFilter()
     @State private var motion: [MotionActivity] = []
     @State private var loading = true
@@ -241,6 +243,13 @@ struct PlaybackView: View {
 
     /// Review items that pass the type, label and zone filters.
     private var visibleReviews: [ReviewItem] { reviews.filter(filter.matches) }
+
+    /// The objects in those events, by time; with a label filter only those labels.
+    private var visibleObjects: [TimelineObject] {
+        visibleReviews.flatMap { reviewObjects[$0.id] ?? [] }
+            .filter { filter.labels.isEmpty || filter.labels.contains($0.label) }
+            .sorted { $0.time < $1.time }
+    }
 
     /// The event offered in the save menu: the last one that started before the playhead.
     /// Unlike `currentReview` it does not disappear when the event ends, so an open menu stays put.
@@ -486,7 +495,8 @@ struct PlaybackView: View {
         VStack(spacing: 6) {
             ZStack(alignment: .top) {
                 HorizontalTimeline(dayStart: dayStart, dayEnd: dayEnd, wallTime: wallTime, motion: motion,
-                                   reviews: visibleReviews, map: map,
+                                   reviews: visibleReviews, objects: visibleObjects, map: map,
+                                   annotationOffset: annotationOffset,
                                    onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
                                    onScrubEnd: { t, snap in finishScrub(at: t, snap: snap) },
                                    onInteract: {},
@@ -602,8 +612,8 @@ struct PlaybackView: View {
             case .detail: detailList()
             case .timeline:
                 PlaybackTimeline(dayStart: dayStart, dayEnd: dayEnd, wallTime: wallTime, motion: motion, reviews: visibleReviews,
-                                     map: map, mainMap: mainMap, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
-                                     onSelect: { play($0) },
+                                     objects: visibleObjects, map: map, mainMap: mainMap, isFollowing: scrubTime == nil, annotationOffset: annotationOffset,
+                                     onSelect: { play($0) }, onSelectObject: { play($0) },
                                      segments: segments,
                                      onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
                                      onScrubEnd: { t, snap in finishScrub(at: t, snap: snap) },
@@ -1167,6 +1177,7 @@ struct PlaybackView: View {
         map = RecordingMap()
         // The previous camera's events and motion do not belong under this one.
         reviews = []
+        reviewObjects = [:]
         motion = []
         // The preview list loads alongside: after the rest it added its own wait when Frigate was slow.
         async let prep: Void = preview.prepare(client: client, camera: camera, start: start, end: end)
@@ -1180,6 +1191,8 @@ struct PlaybackView: View {
         // Another camera or day was picked meanwhile: that load owns the screen now.
         if Task.isCancelled { return }
         reviews = (r ?? []).sorted { $0.startTime > $1.startTime }
+        reviewObjects = TimelineObject.byReview(reviews, events: [])
+        loadObjects(client: client, start: start, end: end)
         motion = (m ?? []).sorted { $0.startTime < $1.startTime }
         segments = (s ?? []).sorted { $0.startTime < $1.startTime }
         coverage = c
@@ -1296,8 +1309,25 @@ struct PlaybackView: View {
     /// Plays a review item from just before it starts. When its first seconds were not recorded
     /// (recording starts on motion, a moment later), from where its recording begins instead of
     /// stopping on "No recording at this moment".
-    private func play(_ r: ReviewItem) {
-        let t = r.startTime - 1 + annotationOffset
+    private func play(_ r: ReviewItem) { play(r, from: r.startTime) }
+
+    /// Plays an event from the moment this object came into view.
+    private func play(_ o: TimelineObject) { play(o.review, from: o.time) }
+
+    /// When the objects in the day's events came into view. Playback does not wait for it: until
+    /// then an event has its icons at its start.
+    private func loadObjects(client: FrigateClient, start: Double, end: Double) {
+        guard !reviews.isEmpty else { return }
+        Task { [camera] in
+            guard let events = try? await client.searchEvents(cameras: [camera], after: Date(timeIntervalSince1970: start),
+                                                              before: Date(timeIntervalSince1970: end), limit: 2000),
+                  camera == self.camera, start == dayStart else { return }
+            reviewObjects = TimelineObject.byReview(reviews, events: events)
+        }
+    }
+
+    private func play(_ r: ReviewItem, from start: Double) {
+        let t = start - 1 + annotationOffset
         var target = t
         if !map.hasRecording(at: t) {
             let end = (r.endTime ?? Date().timeIntervalSince1970) + annotationOffset
@@ -1465,6 +1495,8 @@ struct PlaybackTimeline: View {
     let wallTime: Double
     let motion: [MotionActivity]
     let reviews: [ReviewItem]
+    /// The objects in the events, by time: each gets an icon where it came into view.
+    var objects: [TimelineObject] = []
     let map: RecordingMap
     /// The main stream's recordings when some of `map` is only low quality (Frigate 0.19's
     /// sub stream): those rows get a grey line instead of a blue one.
@@ -1474,6 +1506,8 @@ struct PlaybackTimeline: View {
     var annotationOffset: Double = 0
     /// A tap on an event in the strip or on its label.
     var onSelect: (ReviewItem) -> Void = { _ in }
+    /// A tap on an object's icon in the strip.
+    var onSelectObject: (TimelineObject) -> Void = { _ in }
     /// Recording segments, sorted by start. Zoomed in, motion comes from these: each carries
     /// its own motion at its exact time, where Frigate's activity buckets round a segment
     /// down to the bucket it starts in and so drew motion up to ten seconds early.
@@ -1613,7 +1647,7 @@ struct PlaybackTimeline: View {
                             guard let base = dragStartTime else {
                                 // A tap selects the event under it. A pinch's movement scrubs nothing.
                                 if hypot(v.translation.width, v.translation.height) < 10 {
-                                    if let r = review(at: v.location, size: geo.size) { onSelect(r) }
+                                    tap(at: v.location, size: geo.size)
                                 } else {
                                     onScrubCancel()
                                 }
@@ -1651,7 +1685,7 @@ struct PlaybackTimeline: View {
                             surfaceTime = nil
                             onScrubEnd(released, secondsPerPoint * 24)
                         },
-                        onTap: { p in if let r = review(at: p, size: geo.size) { onSelect(r) } })
+                        onTap: { tap(at: $0, size: geo.size) })
                     .simultaneousGesture(pinch)
                 }
 
@@ -1778,6 +1812,24 @@ struct PlaybackTimeline: View {
         return bottom - top < stripWidth ? (bottom - stripWidth, bottom) : (top, bottom)
     }
 
+    /// A tap on the strip: on an object's icon plays from that object, elsewhere on an event plays that.
+    private func tap(at p: CGPoint, size: CGSize) {
+        guard let r = review(at: p, size: size) else { return }
+        let icon = iconPositions(center: size.height / 2)
+            .filter { $0.object.review.id == r.id }
+            .min { abs($0.y + stripWidth / 2 - p.y) < abs($1.y + stripWidth / 2 - p.y) }
+        if let icon, abs(icon.y + stripWidth / 2 - p.y) <= stripWidth { onSelectObject(icon.object) } else { onSelect(r) }
+    }
+
+    /// The top of each object's icon in the strip: its bottom edge is where the object came into
+    /// view, as with the event block it lies on. Icons that would overlap are left out.
+    private func iconPositions(center: CGFloat) -> [(y: CGFloat, object: TimelineObject)] {
+        TimelineObject.spaced(objects, by: Double(stripWidth + 2) * secondsPerPoint).map { o in
+            let bottom = center + CGFloat((wallTime - o.time - annotationOffset) / secondsPerPoint)
+            return (max(bottom - stripWidth, span(of: o.review, center: center).top), o)
+        }
+    }
+
     /// The event under a tap on the strip.
     private func review(at p: CGPoint, size: CGSize) -> ReviewItem? {
         guard p.x >= gutter - 10, p.x <= barsStart + 4 else { return nil }
@@ -1788,21 +1840,23 @@ struct PlaybackTimeline: View {
             .min { abs(($0.s.top + $0.s.bottom) / 2 - p.y) < abs(($1.s.top + $1.s.bottom) / 2 - p.y) }?.r
     }
 
-    /// Event blocks in the strip, as long as the event lasted, with the label icon on top.
+    /// Event blocks in the strip, as long as the event lasted, with the icons of its objects on them.
     private func drawEvents(_ ctx: GraphicsContext, size: CGSize) {
         let center = size.height / 2
-        var lastIconY = -CGFloat.infinity
-        // Top (newest) first, so an icon that would overlap the one above is left out.
         for r in reviews.sorted(by: { $0.startTime > $1.startTime }) {
             let s = span(of: r, center: center)
             guard s.bottom > 0, s.top < size.height else { continue }
-            let label = r.labels.first ?? ""
-            let color = Theme.labelColor(label)
+            let color = Theme.labelColor(r.labels.first ?? "")
             let block = CGRect(x: gutter, y: s.top, width: stripWidth, height: s.bottom - s.top)
             ctx.fill(Path(roundedRect: block, cornerRadius: 5), with: .color(color.opacity(r.severity == .alert ? 1 : 0.8)))
-            guard s.top - lastIconY >= stripWidth + 2 else { continue }
-            lastIconY = s.top
-            let box = CGRect(x: gutter, y: s.top, width: stripWidth, height: stripWidth)
+        }
+        for (y, o) in iconPositions(center: center) where y > -stripWidth && y < size.height {
+            let label = o.label
+            let box = CGRect(x: gutter, y: y, width: stripWidth, height: stripWidth)
+            // Another kind of object than the block's color stands for.
+            if label != o.review.labels.first {
+                ctx.fill(Path(roundedRect: box, cornerRadius: 5), with: .color(Theme.labelColor(label)))
+            }
             if let symbol = LabelIcon.symbol(for: label) {
                 var img = ctx.resolve(Image(systemName: symbol))
                 img.shading = .color(Theme.onLabel)
@@ -2137,7 +2191,8 @@ extension PlaybackView {
     private func overlayTimeline(barArea: CGFloat) -> some View {
         ZStack(alignment: .top) {
             HorizontalTimeline(dayStart: dayStart, dayEnd: dayEnd, wallTime: wallTime, motion: motion,
-                               reviews: visibleReviews, map: map,
+                               reviews: visibleReviews, objects: visibleObjects, map: map,
+                               annotationOffset: annotationOffset,
                                onScrub: { heldTime = nil; scrubTime = $0; preview.show($0 - annotationOffset) },
                                onScrubEnd: { t, snap in
                                    finishScrub(at: t, snap: snap)
